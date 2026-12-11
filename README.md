@@ -43,3 +43,10 @@ Baumaschinenverwaltung mit React + Vite + Firebase (Auth, Firestore, Storage, Cl
 `machines/{machineId}/01_Fahrzeugdaten | 02_TUEV | 03_UVV | 04_Bescheinigungen | 05_Bilder | 06_Vermietungen/{rentalId}_{Datum}/Ausgabe|Ruecknahme | 07_Wartung_Reparaturen | 08_Sonstige_Dokumente`
 
 Erlaubt: Bilder, PDF, Office, Text/CSV bis 50 MB.
+
+## Veröffentlichen über GitHub Pages
+1. **Ordner richtig hochladen:** Zip entpacken, im Repo „Add file → Upload files“, dann den **Inhalt des Ordners `ve-log-2`** (inkl. der Ordner `src`, `functions`, `.github`) per Drag & Drop ins Fenster ziehen – nicht die Zip-Datei selbst. Besser: GitHub Desktop oder `git push`. `package.json` muss danach direkt im Hauptordner des Repos liegen.
+2. Repo → **Settings → Pages → Source: „GitHub Actions“**.
+3. Repo → **Settings → Secrets and variables → Actions**: sechs Secrets anlegen (Namen wie in `.env.example`, Werte aus der Firebase-Webkonfiguration).
+4. Firebase → Authentication → Einstellungen → **Autorisierte Domains**: `DEIN-NAME.github.io` hinzufügen.
+5. Nach jedem Push baut GitHub die Seite automatisch (Reiter „Actions“). Adresse: `https://DEIN-NAME.github.io/REPO-NAME/`

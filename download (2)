@@ -1,8 +1,2 @@
 node_modules
-dist
 lib
-.env
-.env.local
-*.log
-.firebase
-serviceAccount*.json
