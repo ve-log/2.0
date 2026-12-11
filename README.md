@@ -1,58 +1,45 @@
-# VE-Log 2.0 – technischer Start
+# VE-Log 2.0
 
-Dies ist das **erste Entwicklungsgrundgerüst** der neuen VE-Log-Webanwendung. Es enthält eine moderne Login-/Dashboard-Oberfläche, Datenmodelle, Firebase-Anbindung als Konfigurationsbasis sowie erste Firestore-/Storage-Regeln und Cloud Functions für Benutzeranlage.
+Baumaschinenverwaltung mit React + Vite + Firebase (Auth, Firestore, Storage, Cloud Functions).
 
-## Wichtig
-- Die Login-Seite ist aktuell eine **Design-Vorschau**. Das Formular meldet noch nicht echt an.
-- Noch keine produktive Nutzung und keine echten Kundendaten eintragen.
-- Vor dem Livebetrieb müssen Firebase-Projekt, Authentifizierung, Custom Claims, Regeln, Hosting, Tests, Backup und Datenschutz fertig eingerichtet und geprüft werden.
-- Die Oberfläche zeigt einen Demo-Superadmin. Das ist kein echter Benutzer und kein echter Login.
-- Die angehängten Regeln allein erzeugen keine Rollen. Der erste Superadmin muss kontrolliert serverseitig eingerichtet werden.
+## Was funktioniert
+- Echter Login mit **Benutzername + Passwort** (intern wird `benutzername@ve-log.local` als Auth-Adresse genutzt, es werden keine Mails verschickt)
+- Rollen: Superadmin, Admin, Mitarbeiter (mit Einzelrechten), Gast – als **Custom Claims**, serverseitig gesetzt
+- Maschinen: anlegen, bearbeiten, suchen, filtern, archivieren (live aus Firestore)
+- Benutzerverwaltung (nur Admin/Superadmin): anlegen, Rechte ändern, sperren, Passwort zurücksetzen
+- Dashboard mit Live-Zahlen und Aktivitätsprotokoll
+- Vermietungen / Werkstatt / Lagerplatz / Dokumente: Regeln sind fertig, die Oberflächen folgen als nächste Ausbaustufe
 
-## Voraussetzungen
-- Node.js 20 oder neuer
-- Firebase-Projekt
-- Firebase Authentication: E-Mail/Passwort aktivieren (Benutzername wird als Profilname geführt; Auth-E-Mail bleibt internes Anmeldeattribut)
-- Firestore und Firebase Storage aktivieren
-- Firebase CLI installieren und anmelden
+## Einrichtung (einmalig)
 
-## Lokal starten
-1. `npm install`
-2. `.env.example` nach `.env` kopieren und Firebase-Webkonfiguration eintragen.
-3. `npm run dev`
+1. **Firebase-Projekt** in der Konsole anlegen. Aktivieren: Authentication (**E-Mail/Passwort**), Firestore, Storage.
+   Für Cloud Functions ist der **Blaze-Tarif** nötig.
+2. **Web-App** im Projekt registrieren, Konfiguration in `.env` eintragen (Vorlage `.env.example`).
+3. `.firebaserc` öffnen und `DEINE-FIREBASE-PROJEKT-ID` ersetzen.
+4. Abhängigkeiten installieren und deployen:
+   ```bash
+   npm install
+   npm --prefix functions install
+   npm install -g firebase-tools && firebase login
+   firebase deploy --only firestore:rules,storage,functions
+   ```
+5. **Ersten Superadmin anlegen** (einmalig, lokal):
+   ```bash
+   gcloud auth application-default login
+   cd functions
+   GCLOUD_PROJECT=deine-projekt-id SUPERADMIN_PASSWORD='mindestens-10-zeichen' \
+     node scripts/create-superadmin.mjs dein.benutzername "Dein Name"
+   ```
+6. App starten: `npm run dev` – oder live: `npm run deploy` (Hosting).
 
-## Firebase Functions
-1. `cd functions`
-2. `npm install`
-3. `npm run build`
-4. Functions mit Firebase CLI deployen, nachdem das Projekt korrekt eingerichtet wurde.
+## Wichtige Hinweise
+- Änderungen an Rollen/Rechten gelten erst nach neuer Anmeldung des Benutzers (Tokens werden dabei widerrufen).
+- Admins dürfen nur Mitarbeiter und Gäste verwalten; Admins/Superadmins verwaltet nur ein Superadmin.
+- Benutzerprofile (`users`), Audit-Log und Berichte können **nur** von Cloud Functions geschrieben werden.
+- Functions laufen in `europe-west3` (Frankfurt) mit Node.js 22. Wird die Region geändert, müssen `functions/src/index.ts` und `VITE_FUNCTIONS_REGION` angepasst werden.
+- Regeln vor dem Livebetrieb im Firebase-Emulator bzw. der Regel-Konsole („Regel-Playground“) testen.
 
-## Sicherheitsarchitektur
-- Systemrolle und Berechtigungen müssen als Firebase Custom Claims serverseitig gesetzt werden.
-- Nie zulassen, dass ein Client seine eigene Rolle oder Rechte ändern kann.
-- Nur Admin/Superadmin dürfen Maschinen-Stammdaten anlegen/bearbeiten/löschen; zusätzlich serverseitige Regeln bzw. Functions verwenden.
-- Admin darf keinen Superadmin erstellen oder dessen Konto sperren.
-- Produktionsreif fehlen u.a. vollständiger Auth-Flow, Passwort-Reset, Audit-Log, fein abgestimmte Berechtigungsprüfung, Tests und sichere Erst-Superadmin-Provisionierung.
+## Speicherlayout Fahrzeugakte (Storage)
+`machines/{machineId}/01_Fahrzeugdaten | 02_TUEV | 03_UVV | 04_Bescheinigungen | 05_Bilder | 06_Vermietungen/{rentalId}_{Datum}/Ausgabe|Ruecknahme | 07_Wartung_Reparaturen | 08_Sonstige_Dokumente`
 
-## Fahrzeugakte / Dokumente
-Geplantes Speicherlayout:
-`machines/{machineId}/01_Fahrzeugdaten/...`
-`machines/{machineId}/02_TUEV/...`
-`machines/{machineId}/03_UVV/...`
-`machines/{machineId}/04_Bescheinigungen/...`
-`machines/{machineId}/05_Bilder/...`
-`machines/{machineId}/06_Vermietungen/{rentalId}_{YYYY-MM-DD}/Ausgabe/...`
-`machines/{machineId}/06_Vermietungen/{rentalId}_{YYYY-MM-DD}/Ruecknahme/...`
-`machines/{machineId}/07_Wartung_Reparaturen/...`
-`machines/{machineId}/08_Sonstige_Dokumente/...`
-
-Die tatsächlichen Dateien liegen im Storage; Metadaten und Zuordnungen liegen in Firestore. Dadurch lässt sich später ein SQL-Server-Backend mit separatem Dateispeicher anbinden, ohne die fachliche Struktur zu ändern.
-
-## Nächste Entwicklungsphasen
-1. Firebase-Projekt und echte Authentifizierung + kontrollierte Superadmin-Ersteinrichtung.
-2. Benutzerverwaltung mit Rollen, Titeln und granularen Rechten.
-3. Maschinen-Stammdaten + automatische Fahrzeugakte.
-4. Dokumentenupload, Suchfunktion und Vermietungsordner.
-5. Ausgabe/Rücknahme, Fotos, Signatur, Zählerstände.
-6. Offline-PWA und Synchronisierung.
-7. SQL-Server-Migrationsadapter und Serverbetrieb im Firmennetz.
+Erlaubt: Bilder, PDF, Office, Text/CSV bis 50 MB.

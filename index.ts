@@ -1,54 +1,215 @@
-import { onCall, HttpsError } from 'firebase-functions/v2/https'
+import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https'
+import { setGlobalOptions } from 'firebase-functions/v2'
 import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+
+// Region muss zu VITE_FUNCTIONS_REGION im Frontend passen.
+setGlobalOptions({ region: 'europe-west3', maxInstances: 10 })
 
 initializeApp()
 const auth = getAuth()
 const db = getFirestore()
 
-// Callable function: only an Admin/Superadmin can provision accounts.
-// The caller's role is read from a server-controlled custom claim, never from client input.
-export const createUser = onCall(async (request) => {
+// ---------------------------------------------------------------------------
+// Konstanten (müssen mit src/types.ts im Frontend übereinstimmen)
+// ---------------------------------------------------------------------------
+const ROLES = ['superadmin', 'admin', 'employee', 'guest'] as const
+type Role = (typeof ROLES)[number]
+
+const PERMISSIONS = [
+  'machines.view', 'machines.create', 'machines.edit', 'machines.archive', 'machines.notes', 'machines.checklist',
+  'rentals.view', 'rentals.issue', 'rentals.return',
+  'workshop.view', 'workshop.manage',
+  'yard.view', 'yard.manage',
+  'documents.view', 'documents.upload', 'documents.delete',
+  'users.view', 'reports.view', 'reports.export', 'settings.view'
+] as const
+
+const DEPARTMENTS = ['Werkstatt', 'Büro', 'Lagerplatzverwaltung', 'Sonstige']
+const EMAIL_DOMAIN = 've-log.local' // interne Auth-Adresse, es werden keine Mails verschickt
+const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/
+
+const usernameToEmail = (username: string) => `${username}@${EMAIL_DOMAIN}`
+
+// ---------------------------------------------------------------------------
+// Hilfsfunktionen
+// ---------------------------------------------------------------------------
+interface Caller { uid: string; role: Role; name: string }
+
+/** Prüft den Aufrufer anhand des *aktuellen* Auth-Datensatzes (nicht nur des Tokens). */
+async function requireAdmin(request: CallableRequest): Promise<Caller> {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Bitte anmelden.')
-  const caller = await auth.getUser(request.auth.uid)
-  const callerRole = caller.customClaims?.role
-  if (!['admin', 'superadmin'].includes(String(callerRole))) {
+  const record = await auth.getUser(request.auth.uid)
+  const role = String(record.customClaims?.role ?? '') as Role
+  if (record.disabled || !['admin', 'superadmin'].includes(role)) {
     throw new HttpsError('permission-denied', 'Keine Berechtigung.')
   }
-  const { email, password, username, displayName, department, jobTitle, role, permissions } = request.data ?? {}
-  if (!email || !password || !username || !displayName || !department || !jobTitle) {
-    throw new HttpsError('invalid-argument', 'Pflichtfelder fehlen.')
+  return { uid: record.uid, role, name: record.displayName ?? record.uid }
+}
+
+function text(value: unknown, label: string, min: number, max: number): string {
+  if (typeof value !== 'string') throw new HttpsError('invalid-argument', `${label} fehlt.`)
+  const v = value.trim()
+  if (v.length < min || v.length > max) {
+    throw new HttpsError('invalid-argument', `${label}: ${min}–${max} Zeichen erforderlich.`)
   }
-  if (role === 'superadmin' && callerRole !== 'superadmin') {
-    throw new HttpsError('permission-denied', 'Nur Superadmins dürfen Superadmins anlegen.')
+  return v
+}
+
+function parseUsername(value: unknown): string {
+  const v = text(value, 'Benutzername', 3, 32).toLowerCase()
+  if (!USERNAME_RE.test(v)) {
+    throw new HttpsError('invalid-argument', 'Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.')
   }
-  if (!['admin', 'employee', 'guest', 'superadmin'].includes(role)) {
+  return v
+}
+
+function parsePassword(value: unknown): string {
+  if (typeof value !== 'string' || value.length < 10 || value.length > 128) {
+    throw new HttpsError('invalid-argument', 'Passwort: mindestens 10 Zeichen.')
+  }
+  return value
+}
+
+function parseRole(value: unknown): Role {
+  if (typeof value !== 'string' || !ROLES.includes(value as Role)) {
     throw new HttpsError('invalid-argument', 'Ungültige Rolle.')
   }
-  const user = await auth.createUser({ email, password, displayName, disabled: false })
-  const safePermissions = Array.isArray(permissions) ? permissions.filter((p: unknown) => typeof p === 'string') : []
-  await auth.setCustomUserClaims(user.uid, { role, permissions: safePermissions })
-  await db.doc(`users/${user.uid}`).set({
-    uid: user.uid, email, username, displayName, department, jobTitle,
-    role, permissions: safePermissions, active: true, createdAt: FieldValue.serverTimestamp()
+  return value as Role
+}
+
+function parseDepartment(value: unknown): string {
+  if (typeof value !== 'string' || !DEPARTMENTS.includes(value)) {
+    throw new HttpsError('invalid-argument', 'Ungültige Abteilung.')
+  }
+  return value
+}
+
+/** Nur bekannte Rechte, keine Duplikate. Gäste haben nie Rechte; Admins brauchen keine Einzelrechte. */
+function parsePermissions(value: unknown, role: Role): string[] {
+  if (role === 'guest' || role === 'admin' || role === 'superadmin') return []
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((p): p is string => typeof p === 'string' && (PERMISSIONS as readonly string[]).includes(p)))]
+}
+
+/** Admins dürfen nur Mitarbeiter/Gäste verwalten, Superadmins alles. */
+function assertCanManage(caller: Caller, targetRole: Role) {
+  if (caller.role === 'superadmin') return
+  if (targetRole === 'admin' || targetRole === 'superadmin') {
+    throw new HttpsError('permission-denied', 'Nur Superadmins dürfen Admins und Superadmins verwalten.')
+  }
+}
+
+async function audit(caller: Caller, action: string, targetUid: string, summary: string) {
+  await db.collection('auditLogs').add({
+    action, actorUid: caller.uid, actorName: caller.name, targetUid, summary,
+    createdAt: FieldValue.serverTimestamp()
   })
-  return { uid: user.uid }
+}
+
+// ---------------------------------------------------------------------------
+// Callable Functions
+// ---------------------------------------------------------------------------
+export const createUser = onCall(async (request) => {
+  const caller = await requireAdmin(request)
+  const d = request.data ?? {}
+
+  const username = parseUsername(d.username)
+  const password = parsePassword(d.password)
+  const displayName = text(d.displayName, 'Name', 2, 80)
+  const jobTitle = text(d.jobTitle, 'Funktion', 2, 80)
+  const department = parseDepartment(d.department)
+  const role = parseRole(d.role)
+  assertCanManage(caller, role)
+  const permissions = parsePermissions(d.permissions, role)
+
+  let uid: string
+  try {
+    const user = await auth.createUser({ email: usernameToEmail(username), password, displayName, disabled: false })
+    uid = user.uid
+  } catch (e: any) {
+    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'Dieser Benutzername ist bereits vergeben.')
+    if (e?.code === 'auth/invalid-password') throw new HttpsError('invalid-argument', 'Passwort ist zu schwach.')
+    throw new HttpsError('internal', 'Benutzer konnte nicht angelegt werden.')
+  }
+
+  try {
+    await auth.setCustomUserClaims(uid, { role, permissions })
+    await db.doc(`users/${uid}`).set({
+      uid, username, displayName, department, jobTitle, role, permissions,
+      active: true, createdAt: FieldValue.serverTimestamp(), createdBy: caller.uid
+    })
+  } catch {
+    await auth.deleteUser(uid).catch(() => undefined) // halb angelegte Konten aufräumen
+    throw new HttpsError('internal', 'Benutzer konnte nicht gespeichert werden.')
+  }
+
+  await audit(caller, 'user.create', uid, `Benutzer „${username}“ (${role}) angelegt`)
+  return { uid }
+})
+
+export const updateUser = onCall(async (request) => {
+  const caller = await requireAdmin(request)
+  const d = request.data ?? {}
+  const uid = text(d.uid, 'Benutzer', 1, 128)
+  if (uid === caller.uid) throw new HttpsError('failed-precondition', 'Das eigene Konto kann hier nicht geändert werden.')
+
+  const target = await auth.getUser(uid).catch(() => null)
+  if (!target) throw new HttpsError('not-found', 'Benutzer nicht gefunden.')
+  const currentRole = String(target.customClaims?.role ?? 'employee') as Role
+  assertCanManage(caller, currentRole)
+
+  const displayName = text(d.displayName, 'Name', 2, 80)
+  const jobTitle = text(d.jobTitle, 'Funktion', 2, 80)
+  const department = parseDepartment(d.department)
+  const role = parseRole(d.role)
+  assertCanManage(caller, role)
+  const permissions = parsePermissions(d.permissions, role)
+
+  await auth.updateUser(uid, { displayName })
+  await auth.setCustomUserClaims(uid, { role, permissions })
+  await auth.revokeRefreshTokens(uid) // neue Rechte gelten sofort nach dem nächsten Login/Token-Refresh
+  await db.doc(`users/${uid}`).update({
+    displayName, jobTitle, department, role, permissions,
+    updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid
+  })
+
+  await audit(caller, 'user.update', uid, `Benutzer „${displayName}“ geändert (Rolle: ${role})`)
+  return { success: true }
 })
 
 export const setUserActive = onCall(async (request) => {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Bitte anmelden.')
-  const caller = await auth.getUser(request.auth.uid)
-  if (!['admin', 'superadmin'].includes(String(caller.customClaims?.role))) {
-    throw new HttpsError('permission-denied', 'Keine Berechtigung.')
-  }
+  const caller = await requireAdmin(request)
   const { uid, active } = request.data ?? {}
   if (typeof uid !== 'string' || typeof active !== 'boolean') throw new HttpsError('invalid-argument', 'Ungültige Angaben.')
-  const target = await auth.getUser(uid)
-  if (target.customClaims?.role === 'superadmin' && caller.customClaims?.role !== 'superadmin') {
-    throw new HttpsError('permission-denied', 'Admins dürfen Superadmins nicht sperren.')
-  }
+  if (uid === caller.uid) throw new HttpsError('failed-precondition', 'Das eigene Konto kann nicht gesperrt werden.')
+
+  const target = await auth.getUser(uid).catch(() => null)
+  if (!target) throw new HttpsError('not-found', 'Benutzer nicht gefunden.')
+  assertCanManage(caller, String(target.customClaims?.role ?? 'employee') as Role)
+
   await auth.updateUser(uid, { disabled: !active })
-  await db.doc(`users/${uid}`).update({ active })
+  if (!active) await auth.revokeRefreshTokens(uid)
+  await db.doc(`users/${uid}`).update({ active, updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid })
+
+  await audit(caller, active ? 'user.activate' : 'user.deactivate', uid, `Benutzer ${active ? 'entsperrt' : 'gesperrt'}`)
+  return { success: true }
+})
+
+export const resetUserPassword = onCall(async (request) => {
+  const caller = await requireAdmin(request)
+  const d = request.data ?? {}
+  const uid = text(d.uid, 'Benutzer', 1, 128)
+  const password = parsePassword(d.password)
+
+  const target = await auth.getUser(uid).catch(() => null)
+  if (!target) throw new HttpsError('not-found', 'Benutzer nicht gefunden.')
+  if (uid !== caller.uid) assertCanManage(caller, String(target.customClaims?.role ?? 'employee') as Role)
+
+  await auth.updateUser(uid, { password })
+  await auth.revokeRefreshTokens(uid)
+
+  await audit(caller, 'user.passwordReset', uid, 'Passwort zurückgesetzt')
   return { success: true }
 })

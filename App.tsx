@@ -1,36 +1,90 @@
 import { useState } from 'react'
-import { Wrench, BriefcaseBusiness, ShieldCheck, UserRound, Truck, FolderOpen, ClipboardList, Users, Settings, Search, Bell, Plus, ChevronDown, LogOut, Menu, X, FileText, Camera, CircleHelp } from 'lucide-react'
-import { firebaseConfigured } from './firebase'
+import { ChevronDown, ClipboardList, FileText, FolderOpen, LogOut, Menu, Truck, Users as UsersIcon, Wrench, X, Archive } from 'lucide-react'
+import { AuthProvider, useAuth } from './auth'
+import { can, isAdmin, type Session } from './permissions'
+import { roleNames } from './types'
+import { Brand, ToastProvider } from './components/ui'
+import Login, { NoAccess } from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import Machines from './pages/Machines'
+import Users from './pages/Users'
+import Placeholder from './pages/Placeholder'
 
-type Area = 'Übersicht' | 'Maschinen' | 'Vermietungen' | 'Werkstatt' | 'Lagerplatz' | 'Dokumente' | 'Benutzer'
-const nav: {label: Area; icon: typeof Truck}[] = [
-  {label:'Übersicht',icon:ClipboardList},{label:'Maschinen',icon:Truck},{label:'Vermietungen',icon:FileText},
-  {label:'Werkstatt',icon:Wrench},{label:'Lagerplatz',icon:FolderOpen},{label:'Dokumente',icon:FolderOpen},{label:'Benutzer',icon:Users}
+export type Area = 'Übersicht' | 'Maschinen' | 'Vermietungen' | 'Werkstatt' | 'Lagerplatz' | 'Dokumente' | 'Benutzer'
+
+const NAV: { label: Area; icon: typeof Truck; show: (s: Session) => boolean }[] = [
+  { label: 'Übersicht', icon: ClipboardList, show: () => true },
+  { label: 'Maschinen', icon: Truck, show: s => can(s, 'machines.view') },
+  { label: 'Vermietungen', icon: FileText, show: s => can(s, 'rentals.view') },
+  { label: 'Werkstatt', icon: Wrench, show: s => can(s, 'workshop.view') },
+  { label: 'Lagerplatz', icon: Archive, show: s => can(s, 'yard.view') },
+  { label: 'Dokumente', icon: FolderOpen, show: s => can(s, 'documents.view') },
+  { label: 'Benutzer', icon: UsersIcon, show: s => isAdmin(s) }
 ]
-const people = [
-  {name:'Sven Baier', title:'Werkstattleitung', dept:'Werkstatt'},
-  {name:'Andreas Pickel', title:'Werkstattmeister', dept:'Werkstatt'},
-  {name:'Thomas Wittigschlager', title:'Lagerplatzverwaltung', dept:'Lagerplatz'}
-]
-function Brand(){return <div className="brand"><div className="brand-mark">VE<span>·</span></div><div><b>VE-Log</b><small>BAUMASCHINENVERMIETUNG</small></div></div>}
-function Login({onLogin}:{onLogin:()=>void}) {
-  const [username,setUsername]=useState(''); const [password,setPassword]=useState('')
-  return <main className="login-page"><div className="login-glow"/><section className="login-card"><Brand/><div className="login-copy"><span className="eyebrow">WILLKOMMEN ZURÜCK</span><h1>Anmelden bei<br/><em>VE-Log.</em></h1><p>Deine zentrale Plattform für Maschinen, Vermietung und Werkstatt.</p></div>
-    <form onSubmit={e=>{e.preventDefault();onLogin()}}><label>Benutzername<input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Benutzername" autoComplete="username"/></label><label>Passwort<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Passwort" autoComplete="current-password"/></label><button className="primary full" type="submit">Sicher anmelden <span>→</span></button></form>
-    <div className="login-foot"><ShieldCheck size={15}/> Persönlicher, geschützter Zugang</div>
-    {!firebaseConfigured && <div className="setup-note">Vorschau-Modus: Firebase ist noch nicht verbunden. Die Anmeldung ist hier nur eine Design-Demo.</div>}
-  </section><aside className="login-aside"><div className="aside-top"><span>VE-LOG · INTERNES SYSTEM</span><span className="live-dot">SYSTEMVORSCHAU</span></div><div className="hero-art"><div className="hero-ring ring-one"/><div className="hero-ring ring-two"/><div className="machine-silhouette"><Truck size={210} strokeWidth={0.75}/></div><div className="hero-label"><span>FLOTTE IM BLICK.</span><b>Alles im Griff.</b></div></div><div className="aside-bottom"><span>MASCHINEN · MENSCHEN · BEWEGUNG</span><span>© VE-Log</span></div></aside></main>
+
+const initials = (name: string) => name.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase()
+
+function Shell({ session }: { session: Session }) {
+  const { logout } = useAuth()
+  const [active, setActive] = useState<Area>('Übersicht')
+  const [menu, setMenu] = useState(false)
+  const items = NAV.filter(n => n.show(session))
+  const go = (a: Area) => { setActive(a); setMenu(false) }
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${menu ? 'open' : ''}`}>
+        <div className="side-brand"><Brand /><button className="mobile-close" onClick={() => setMenu(false)} aria-label="Menü schließen"><X /></button></div>
+        <div className="workspace">
+          <div className="workspace-icon">VE</div>
+          <div><b>VE-Log GmbH</b><small>Unternehmensbereich</small></div>
+          <ChevronDown size={15} />
+        </div>
+        <div className="nav-caption">ARBEITSBEREICH</div>
+        <nav>
+          {items.map(({ label, icon: Icon }) => (
+            <button key={label} onClick={() => go(label)} className={active === label ? 'nav-item selected' : 'nav-item'}>
+              <Icon size={18} />{label}{label === 'Benutzer' && <span className="nav-lock">ADMIN</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <button className="profile" onClick={() => void logout()} title="Abmelden">
+            <div className="avatar">{initials(session.displayName)}</div>
+            <div><b>{session.displayName}</b><small>{roleNames[session.role]}{session.demo ? ' · Demo' : ''}</small></div>
+            <LogOut size={16} />
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <button className="mobile-menu" onClick={() => setMenu(true)} aria-label="Menü öffnen"><Menu /></button>
+          <div className="crumb">VE-Log <span>/</span> {active}</div>
+          <div className="top-actions">
+            <div className="top-user"><div className="avatar">{initials(session.displayName)}</div>
+              <div><b>{session.displayName}</b><small>{session.jobTitle || roleNames[session.role]}</small></div></div>
+          </div>
+        </header>
+        <div className="content">
+          {active === 'Übersicht' && <Dashboard session={session} go={go} />}
+          {active === 'Maschinen' && <Machines session={session} />}
+          {active === 'Benutzer' && <Users session={session} />}
+          {(active === 'Vermietungen' || active === 'Werkstatt' || active === 'Lagerplatz' || active === 'Dokumente') && <Placeholder area={active} />}
+        </div>
+      </main>
+    </div>
+  )
 }
-function AppShell({onLogout}:{onLogout:()=>void}) {
-  const [active,setActive]=useState<Area>('Übersicht'); const [menu,setMenu]=useState(false)
-  return <div className="app-shell"><aside className={`sidebar ${menu?'open':''}`}><div className="side-brand"><Brand/><button className="mobile-close" onClick={()=>setMenu(false)}><X/></button></div><div className="workspace"><div className="workspace-icon">VE</div><div><b>VE-Log GmbH</b><small>Unternehmensbereich</small></div><ChevronDown size={15}/></div><div className="nav-caption">ARBEITSBEREICH</div><nav>{nav.map(item=>{const Icon=item.icon;return <button key={item.label} onClick={()=>{setActive(item.label);setMenu(false)}} className={active===item.label?'nav-item selected':'nav-item'}><Icon size={18}/>{item.label}{item.label==='Benutzer'&&<span className="nav-lock">ADMIN</span>}</button>})}</nav><div className="sidebar-bottom"><div className="help-card"><CircleHelp size={18}/><b>Hilfe & Support</b><small>Fragen zur Anwendung?</small></div><button className="profile" onClick={onLogout}><div className="avatar">SA</div><div><b>Demo-Administrator</b><small>Superadmin · Vorschau</small></div><LogOut size={16}/></button></div></aside>
-  <main className="main-area"><header className="topbar"><button className="mobile-menu" onClick={()=>setMenu(true)}><Menu/></button><div className="crumb">VE-Log <span>/</span> {active}</div><div className="top-actions"><button className="icon-btn"><Search/></button><button className="icon-btn notification"><Bell/><i/></button><div className="top-user"><div className="avatar">SA</div><div><b>Superadmin</b><small>Administrator</small></div><ChevronDown size={15}/></div></div></header>
-  <div className="content"><div className="welcome-row"><div><span className="eyebrow">FREITAG, 11. DEZEMBER 2026</span><h1>{active==='Übersicht'?'Guten Tag.':active}<span className="title-dot">.</span></h1><p>Willkommen in deiner VE-Log Unternehmenszentrale.</p></div><button className="primary" onClick={()=>setActive('Maschinen')}><Plus size={17}/> Maschine hinzufügen</button></div>
-  <div className="stats-grid"><Stat label="Maschinen gesamt" value="--" note="Flottenbestand" icon={<Truck/>}/><Stat label="Aktiv vermietet" value="--" note="Derzeit im Einsatz" icon={<BriefcaseBusiness/>}/><Stat label="In der Werkstatt" value="--" note="Wartung & Reparatur" icon={<Wrench/>}/><Stat label="Offene Aufgaben" value="--" note="Noch zu bearbeiten" icon={<ClipboardList/>}/></div>
-  <div className="dashboard-grid"><section className="panel fleet-panel"><div className="panel-head"><div><span className="eyebrow">FLOTTE</span><h2>Maschinenübersicht</h2></div><button className="text-button" onClick={()=>setActive('Maschinen')}>Alle Maschinen <span>→</span></button></div><div className="empty-state"><div className="empty-icon"><Truck size={27}/></div><b>Deine Flotte wartet auf dich.</b><p>Lege die erste Maschine an. VE-Log erstellt dazu automatisch die digitale Fahrzeugakte.</p><button className="secondary" onClick={()=>setActive('Maschinen')}><Plus size={16}/> Erste Maschine anlegen</button></div></section>
-  <section className="panel activity-panel"><div className="panel-head"><div><span className="eyebrow">AKTIVITÄTEN</span><h2>Letzte Vorgänge</h2></div><button className="dots">···</button></div><div className="activity-empty"><ClipboardList size={25}/><p>Noch keine Aktivitäten vorhanden.</p></div></section></div>
-  <section className="panel team-panel"><div className="panel-head"><div><span className="eyebrow">TEAM</span><h2>Mitarbeiter & Funktionen</h2></div><button className="text-button" onClick={()=>setActive('Benutzer')}>Benutzerverwaltung <span>→</span></button></div><div className="people-list">{people.map((p,i)=><div className="person" key={p.name}><div className={`avatar person-${i}`}>{p.name.split(' ').map(x=>x[0]).join('')}</div><div className="person-name"><b>{p.name}</b><small>{p.title}</small></div><span className="department">{p.dept}</span><span className="role-tag">Mitarbeiter</span></div>)}</div></section>
-  <footer>VE-Log <span>·</span> Baumaschinenvermietung <span>·</span> <b>Vorschau 0.1</b></footer></div></main></div>
+
+function Gate() {
+  const { status, session } = useAuth()
+  if (status === 'loading') return <div className="splash">Lädt …</div>
+  if (status === 'noAccess') return <NoAccess />
+  if (status === 'ready' && session) return <Shell session={session} />
+  return <Login />
 }
-function Stat({label,value,note,icon}:{label:string;value:string;note:string;icon:React.ReactNode}){return <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon">{icon}</div></div><strong>{value}</strong><small>{note}</small></div>}
-export default function App(){const [logged,setLogged]=useState(false);return logged?<AppShell onLogout={()=>setLogged(false)}/>:<Login onLogin={()=>setLogged(true)}/>}
+
+export default function App() {
+  return <AuthProvider><ToastProvider><Gate /></ToastProvider></AuthProvider>
+}

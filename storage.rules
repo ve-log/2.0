@@ -1,14 +1,33 @@
 rules_version = '2';
+
+// VE-Log 2.0 – Storage-Regeln
+// Pfad: machines/{machineId}/{Ordner}/.../{Datei}
 service firebase.storage {
   match /b/{bucket}/o {
+
     function signedIn() { return request.auth != null; }
-    function role() { return request.auth.token.role; }
-    function admin() { return signedIn() && role() in ['admin', 'superadmin']; }
-    function canUpload() { return signedIn() && ('documents.upload' in request.auth.token.permissions || admin()); }
-    match /machines/{machineId}/{allPaths=**} {
-      allow read: if signedIn() && ('documents.view' in request.auth.token.permissions || admin());
-      allow write: if canUpload();
+    function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
+    function isAdmin() { return role() in ['admin', 'superadmin']; }
+    function can(permission) {
+      return isAdmin()
+        || (role() == 'employee' && permission in request.auth.token.get('permissions', []));
     }
-    match /{allPaths=**} { allow read, write: if false; }
+
+    // max. 50 MB, nur Bilder, PDF, Office-Dokumente, Text
+    function validUpload() {
+      return request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType.matches(
+          'image/.*|application/pdf|text/plain|text/csv|application/msword|application/vnd\\.openxmlformats-officedocument\\..*|application/vnd\\.ms-excel');
+    }
+
+    match /machines/{machineId}/{allPaths=**} {
+      allow read: if can('documents.view');
+      allow create, update: if can('documents.upload') && validUpload();
+      allow delete: if can('documents.delete');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
   }
 }

@@ -1,32 +1,145 @@
 rules_version = '2';
+
+// VE-Log 2.0 – Firestore-Regeln
+// Rolle und Rechte kommen ausschließlich aus Custom Claims (serverseitig gesetzt):
+//   request.auth.token.role         -> 'superadmin' | 'admin' | 'employee' | 'guest'
+//   request.auth.token.permissions  -> Liste, z. B. ['machines.view', 'rentals.view']
+// Benutzerdaten (users/*), Berichte und Audit-Log werden NUR über Cloud Functions geschrieben.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---------- Hilfsfunktionen ----------
     function signedIn() { return request.auth != null; }
-    function role() { return request.auth.token.role; }
-    function isSuperadmin() { return signedIn() && role() == 'superadmin'; }
-    function isAdmin() { return signedIn() && role() in ['admin', 'superadmin']; }
-    function hasPermission(permission) {
-      return signedIn() && (isSuperadmin() || permission in request.auth.token.permissions);
+    function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
+    function isSuperadmin() { return role() == 'superadmin'; }
+    function isAdmin() { return role() in ['admin', 'superadmin']; }
+    function isGuest() { return role() == 'guest'; }
+
+    // Admin/Superadmin dürfen alles Fachliche; Mitarbeiter nur mit Einzelrecht; Gäste nie.
+    function can(permission) {
+      return isAdmin()
+        || (role() == 'employee' && permission in request.auth.token.get('permissions', []));
     }
 
+    function str(d, k, min, max) {
+      return k in d && d[k] is string && d[k].size() >= min && d[k].size() <= max;
+    }
+    function optStr(d, k, max) {
+      return !(k in d) || (d[k] is string && d[k].size() <= max);
+    }
+
+    function validMachine(d) {
+      return d.keys().hasAll(['inventoryNumber', 'name', 'status', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.keys().hasOnly(['inventoryNumber', 'name', 'manufacturer', 'model', 'serialNumber',
+                             'status', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && str(d, 'inventoryNumber', 1, 40)
+        && str(d, 'name', 1, 120)
+        && optStr(d, 'manufacturer', 80)
+        && optStr(d, 'model', 80)
+        && optStr(d, 'serialNumber', 80)
+        && d.status in ['available', 'rented', 'workshop', 'archived']
+        && d.updatedBy == request.auth.uid
+        && d.updatedAt == request.time;
+    }
+
+    // ---------- Benutzerprofile (Schreiben nur per Cloud Function) ----------
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || hasPermission('users.view'));
-      allow create, update, delete: if isSuperadmin() || (role() == 'admin' && hasPermission('users.manage'));
+      allow read: if signedIn() && (request.auth.uid == uid || can('users.view'));
+      allow write: if false;
     }
+
+    // ---------- Maschinen ----------
     match /machines/{machineId} {
-      allow read: if hasPermission('machines.view');
-      allow create, update, delete: if isAdmin();
+      allow read: if can('machines.view');
+
+      allow create: if can('machines.create')
+        && validMachine(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+
+      // Vollbearbeitung ODER nur Status ändern (Archivieren/Wiederherstellen)
+      allow update: if validMachine(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && (
+          can('machines.edit')
+          || (can('machines.archive')
+              && request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['status', 'updatedAt', 'updatedBy']))
+        );
+
+      // Endgültig löschen nur Admin/Superadmin (sonst archivieren)
+      allow delete: if isAdmin();
+
+      match /notes/{noteId} {
+        allow read: if can('machines.view');
+        allow write: if can('machines.notes');
+      }
+      match /checklists/{listId} {
+        allow read: if can('machines.view');
+        allow write: if can('machines.checklist');
+      }
     }
+
+    // ---------- Vermietungen ----------
     match /rentals/{rentalId} {
-      allow read: if hasPermission('rentals.view');
-      allow create, update: if hasPermission('rentals.issue') || hasPermission('rentals.return') || isAdmin();
+      allow read: if can('rentals.view');
+      allow create: if can('rentals.issue');
+      allow update: if can('rentals.issue') || can('rentals.return');
       allow delete: if isAdmin();
     }
+
+    // ---------- Dokument-Metadaten (Dateien liegen im Storage) ----------
     match /machineFiles/{fileId} {
-      allow read: if hasPermission('documents.view');
-      allow create: if hasPermission('documents.upload') || isAdmin();
-      allow update, delete: if hasPermission('documents.delete') || isAdmin();
+      allow read: if can('documents.view');
+      allow create: if can('documents.upload');
+      allow update: if can('documents.upload');
+      allow delete: if can('documents.delete');
     }
-    match /{document=**} { allow read, write: if false; }
+
+    // ---------- Werkstatt ----------
+    match /workshop/{docId} {
+      allow read: if can('workshop.view');
+      allow write: if can('workshop.manage');
+    }
+
+    // ---------- Lagerplatz ----------
+    match /yard/{docId} {
+      allow read: if can('yard.view');
+      allow write: if can('yard.manage');
+    }
+
+    // ---------- Gast-Freigaben ----------
+    match /guestShares/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid && isGuest();
+      allow write: if isAdmin();
+
+      match /items/{itemId} {
+        allow read: if signedIn() && request.auth.uid == uid && isGuest()
+                    && resource.data.get('active', false) == true;
+        allow write: if isAdmin();
+      }
+    }
+
+    // ---------- Berichte & Audit-Log ----------
+    match /reports/{docId} {
+      allow read: if can('reports.view');
+      allow write: if false;
+    }
+    match /auditLogs/{logId} {
+      allow read: if can('reports.view');
+      allow write: if false;
+    }
+
+    // ---------- Einstellungen ----------
+    match /settings/{docId} {
+      allow read: if can('settings.view');
+      allow write: if isSuperadmin();
+    }
+
+    // ---------- Alles andere gesperrt ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }
