@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.role; }
+    function isSuperadmin() { return signedIn() && role() == 'superadmin'; }
+    function isAdmin() { return signedIn() && role() in ['admin', 'superadmin']; }
+    function hasPermission(permission) {
+      return signedIn() && (isSuperadmin() || permission in request.auth.token.permissions);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || hasPermission('users.view'));
+      allow create, update, delete: if isSuperadmin() || (role() == 'admin' && hasPermission('users.manage'));
+    }
+    match /machines/{machineId} {
+      allow read: if hasPermission('machines.view');
+      allow create, update, delete: if isAdmin();
+    }
+    match /rentals/{rentalId} {
+      allow read: if hasPermission('rentals.view');
+      allow create, update: if hasPermission('rentals.issue') || hasPermission('rentals.return') || isAdmin();
+      allow delete: if isAdmin();
+    }
+    match /machineFiles/{fileId} {
+      allow read: if hasPermission('documents.view');
+      allow create: if hasPermission('documents.upload') || isAdmin();
+      allow update, delete: if hasPermission('documents.delete') || isAdmin();
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

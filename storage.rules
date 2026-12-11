@@ -1,0 +1,14 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.role; }
+    function admin() { return signedIn() && role() in ['admin', 'superadmin']; }
+    function canUpload() { return signedIn() && ('documents.upload' in request.auth.token.permissions || admin()); }
+    match /machines/{machineId}/{allPaths=**} {
+      allow read: if signedIn() && ('documents.view' in request.auth.token.permissions || admin());
+      allow write: if canUpload();
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
