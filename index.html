@@ -374,13 +374,13 @@ async function settings(){
 /* ---------- Benutzer, Rollen, Rechte ---------- */
 async function users(){
   const el=$('#main'),sup=me.role==='superadmin';
-  let L;try{L=await call('listUsers')}catch(x){el.innerHTML=head('Benutzer','')+`<div class="msg err">${esc(x.message)}</div>`;return}
+  let L;try{L=await call('listUsers')}catch(x){const c=String(x.code||''),t=/not-found|internal|unavailable/.test(c)?'Die Cloud Functions sind noch nicht eingerichtet. Führe im Projektordner <code>firebase deploy --only functions</code> aus.':/permission-denied|unauthenticated/.test(c)?'Keine Berechtigung. Melde dich ab und wieder an, damit deine Rolle geladen wird.':esc(x.message);el.innerHTML=head('Benutzer','Konten, Rollen und Rechte')+`<div class="msg err">${t}</div>`;return}
   const E=Object.entries(L).sort((a,b)=>(a[1].status==='pending'?-1:1)-(b[1].status==='pending'?-1:1));
   el.innerHTML=head('Benutzer','Konten, Rollen und Rechte')+`<div class="panel"><div class="tw"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody>
   ${E.map(([id,u])=>`<tr data-id="${id}"><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
   <td>${sup&&id!==me.uid?`<select class="r" aria-label="Rolle">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===u.role?'selected':''}>${v}</option>`).join('')}</select>`:esc(ROLES[u.role]||u.role)}</td>
   <td><span class="badge ${u.status==='active'?'b-ok':u.status==='blocked'?'b-bad':'b-warn'}">${u.status==='active'?'Aktiv':u.status==='blocked'?'Gesperrt':'Wartet'}</span></td>
-  <td style="white-space:nowrap">${sup&&id!==me.uid?`<button class="btn sm sig" data-a="ok">${u.status==='active'?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button>`:''}</td></tr>`).join('')}
+  <td style="white-space:nowrap">${id===me.uid?'<span class="demo">Dein Konto</span>':''}${sup&&id!==me.uid?`<button class="btn sm sig" data-a="ok">${u.status==='active'?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button>`:''}</td></tr>`).join('')}
   </tbody></table></div></div>`;
   el.querySelectorAll('tr[data-id]').forEach(tr=>tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
     const id=tr.dataset.id,a=b.dataset.a,role=tr.querySelector('.r').value;

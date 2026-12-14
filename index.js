@@ -25,10 +25,28 @@ exports.completeProfile = functions.https.onCall(async (data, ctx) => {
   return { ok: true };
 });
 
-// Benutzerliste (Rules erlauben kein Auflisten von /users).
+// Benutzerliste: alle Konten aus Authentication (auch solche ohne Eintrag unter /users).
+// Rolle und Status kommen aus dem Custom Claim, das ist die verlässliche Quelle.
 exports.listUsers = functions.https.onCall(async (data, ctx) => {
   need(ctx, ['superadmin', 'admin']);
-  return (await db.ref('users').get()).val() || {};
+  const stored = (await db.ref('users').get()).val() || {};
+  const out = {};
+  let token;
+  do {
+    const page = await admin.auth().listUsers(1000, token);
+    page.users.forEach((u) => {
+      const role = u.customClaims && u.customClaims.role;
+      const st = stored[u.uid] || {};
+      out[u.uid] = {
+        email: u.email || st.email || '',
+        name: st.name || u.displayName || u.email || '',
+        role: role || st.role || 'guest',
+        status: u.disabled ? 'blocked' : role ? 'active' : 'pending'
+      };
+    });
+    token = page.pageToken;
+  } while (token);
+  return out;
 });
 
 // Rolle und Status setzen = Custom Claim vergeben. Nur Superadmin.
