@@ -69,7 +69,7 @@ td{padding:10px;border-bottom:1px solid var(--line)}
 #app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:8px}aside .logo,.who{display:none}.nav small{display:none}.nav{width:auto;white-space:nowrap}
 main{padding:20px 16px}.grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){.kpi{animation:up .4s both}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
-dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:22px;width:min(92vw,520px);max-height:90vh}dialog::backdrop{background:#0008}dialog h3{font-size:26px;margin-bottom:6px}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt);font:inherit}.tools{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}.logoimg{display:block;background:#fff;border-radius:10px;padding:8px 12px;height:auto}.hero .logoimg{width:230px}aside .logoimg{width:100%;margin:2px 0 14px}</style>
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:22px;width:min(92vw,520px);max-height:90vh}dialog::backdrop{background:#0008}dialog h3{font-size:26px;margin-bottom:6px}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt);font:inherit}.tools{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}.logoimg{display:block;background:#fff;border-radius:10px;padding:8px 12px;height:auto}.hero .logoimg{width:230px}aside .logoimg{width:100%;margin:2px 0 14px}#label{display:none}.lbl{color:#000}@media print{html,body{background:#fff!important}body>*:not(#label){display:none!important}#label{display:grid!important;grid-template-columns:repeat(2,1fr);gap:6mm}.lbl{border:1.5px solid #000;border-radius:3mm;padding:4mm;text-align:center;break-inside:avoid;background:#fff}.lbl img{height:11mm;display:block;margin:0 auto 3mm}.lbl .lq{width:44mm;margin:0 auto 2mm}.lbl .lq svg{width:100%;height:auto;display:block}.lbl b{display:block;font-size:13pt}.lbl span,.lbl small{display:block;font-size:9pt}@page{margin:10mm}}.pwbox{position:relative}.pwbox input{padding-right:46px}input::-ms-reveal{display:none}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:var(--mute);padding:8px;display:grid;border-radius:6px}.eye:hover{color:var(--txt)}.eye svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}</style>
 </head>
 <body>
 
@@ -124,6 +124,8 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 </div>
 
 <dialog id="dlg"></dialog>
+<div id="label"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -179,7 +181,7 @@ const head=(t,s,x='')=>`<div class="top"><div><h2>${t}</h2><p>${s}</p></div>${x}
 const fmt=t=>t?new Date(t).toLocaleString('de-DE'):'';
 const BADGE={'verfügbar':'b-ok','erledigt':'b-ok','zurückgegeben':'b-ok','aktiv':'b-info','vermietet':'b-info','in Arbeit':'b-info','offen':'b-warn','Werkstatt':'b-warn','defekt':'b-bad'};
 const MODS={
- maschinen:{p:'machines',path:'machines',t:'Maschinen',s:'Maschinen verwalten und überwachen',w:null,f:[['name','Bezeichnung'],['type','Typ'],['serial','Seriennummer'],['status','Status','select',['verfügbar','vermietet','Werkstatt','defekt']],['notes','Notizen','area']]},
+ maschinen:{p:'machines',path:'machines',t:'Maschinen',s:'Maschinen verwalten und überwachen',w:null,cols:['name','type','serial','loc','status'],f:[['name','Bezeichnung'],['type','Typ / Kategorie'],['maker','Hersteller'],['model','Modell'],['year','Baujahr','number'],['serial','Seriennummer'],['hours','Betriebsstunden','number'],['loc','Standort'],['nextCheck','Nächste Prüfung (UVV/TÜV)','date'],['rate','Mietpreis pro Tag (€)','number'],['status','Status','select',['verfügbar','vermietet','Werkstatt','defekt']],['notes','Notizen','area']]},
  vermietungen:{p:'rentals',path:'rentals',t:'Vermietungen',s:'Buchungen und Rückgaben',w:['create','edit'],ret:1,f:[['machine','Maschine','machine'],['customer','Kunde'],['from','Von','date'],['to','Bis','date'],['status','Status','select',['aktiv','zurückgegeben']]]},
  werkstatt:{p:'workshop',path:'workshop',t:'Werkstatt',s:'Reparaturen und Wartungen',w:['edit'],f:[['machine','Maschine','machine'],['title','Auftrag'],['kind','Art','select',['Reparatur','Wartung']],['status','Status','select',['offen','in Arbeit','erledigt']],['due','Fällig am','date']]},
  lager:{p:'warehouse',path:'warehouse',t:'Lager',s:'Ersatzteile und Bestände',w:['edit'],f:[['name','Teil'],['sku','Artikelnr.'],['qty','Bestand','number'],['min','Mindestbestand','number'],['loc','Lagerort']]},
@@ -188,6 +190,16 @@ const MODS={
 const PERMS=[['machines','Maschinen',[['view','ansehen'],['use','Checklisten'],['editNotes','Notizen']]],['rentals','Vermietungen',[['view','ansehen'],['create','anlegen'],['edit','bearbeiten']]],['documents','Dokumente',[['view','ansehen'],['upload','anlegen']]],['workshop','Werkstatt',[['view','ansehen'],['edit','bearbeiten']]],['warehouse','Lager',[['view','ansehen'],['edit','bearbeiten']]],['reports','Berichte und Audit',[['view','ansehen']]],['settings','Einstellungen',[['view','ansehen']]]];
 const canW=m=>priv()||(m.w||[]).some(a=>can(m.p,a));
 const mn=id=>(cache.machines&&cache.machines[id]&&cache.machines[id].name)||id||'';
+
+/* ---------- Passwort-Auge ---------- */
+const EYE='<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+document.querySelectorAll('input[type=password]').forEach(inp=>{
+  const box=document.createElement('div');box.className='pwbox';
+  inp.parentNode.insertBefore(box,inp);box.appendChild(inp);
+  const b=document.createElement('button');b.type='button';b.className='eye';
+  const set=on=>{inp.type=on?'text':'password';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Passwort verbergen':'Passwort anzeigen');b.title=b.getAttribute('aria-label');b.innerHTML='<svg viewBox="0 0 24 24">'+EYE+(on?'<path d="M3 3l18 18"/>':'')+'</svg>'};
+  b.onclick=()=>set(inp.type==='password');set(false);box.appendChild(b);
+});
 
 /* ---------- Anmeldung ---------- */
 function show(id){['auth','pending','app'].forEach(x=>{const e=$('#'+x);e.classList.add('hide');e.style.display=''});const e=$('#'+id);e.classList.remove('hide');if(id==='pending')e.style.display='grid'}
@@ -212,7 +224,7 @@ auth.onAuthStateChanged(async u=>{
     if(!ROLES[role]){show('pending');return}            // ohne Claim = noch nicht freigeschaltet
     me.perms=(await val('userPermissions/'+u.uid))||{};
     $('#who-n').textContent=me.name;$('#who-r').textContent=ROLES[role];
-    view='dashboard';buildNav();render();show('app');
+    view='dashboard';const dl=new URLSearchParams(location.search).get('m');if(dl&&can('machines','view'))view='maschinen';buildNav();show('app');(dl&&view==='maschinen')?detail(dl):render();
   }catch(x){show('auth');msg(errText(x))}
 });
 function allowed(){
@@ -257,16 +269,18 @@ async function list(k){
   const m=MODS[k],el=$('#main'),data=await val(m.path);
   if(data===null){el.innerHTML=head(m.t,m.s)+'<div class="msg err">Kein Zugriff auf diese Daten.</div>';return}
   if(m.f.some(f=>f[2]==='machine'))cache.machines=await val('machines');
-  const W=canW(m), cols=m.f.filter(f=>f[2]!=='area');
+  const W=canW(m), cols=m.cols?m.cols.map(c=>m.f.find(f=>f[0]===c)):m.f.filter(f=>f[2]!=='area');
   const cell=(f,v,r)=>f[2]==='machine'?esc(mn(v)):f[2]==='url'?(v?`<a href="${esc(v)}" target="_blank" rel="noopener">Öffnen</a>`:''):f[0]==='status'?`<span class="badge ${BADGE[v]||''}">${esc(v)}</span>`:(f[0]==='qty'&&Number(r.qty)<=Number(r.min))?`<span class="badge b-bad">${esc(v)}</span>`:esc(v);
-  el.innerHTML=head(m.t,m.s,W?'<button class="btn sig" id="add">Neu anlegen</button>':'')+
+  el.innerHTML=head(m.t,m.s,(k==='maschinen'?'<button class="btn ghost" id="pall">Alle QR-Etiketten drucken</button> ':'')+(W?'<button class="btn sig" id="add">Neu anlegen</button>':''))+
   `<div class="panel"><input id="q" placeholder="Suchen …" style="max-width:280px;margin-bottom:12px" aria-label="Suchen"><div class="tw"><table><thead><tr>${cols.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>
-  ${Object.entries(data).map(([id,r])=>`<tr data-id="${id}">${cols.map(f=>`<td>${cell(f,r[f[0]]??'',r)}</td>`).join('')}<td style="white-space:nowrap">${W?`${m.ret&&r.status==='aktiv'?'<button class="btn sm sig" data-a="ret">Rückgabe</button> ':''}<button class="btn sm ghost" data-a="edit">Bearbeiten</button> <button class="btn sm ghost" data-a="del">Löschen</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}"><div class="empty">Noch keine Einträge.</div></td></tr>`}
+  ${Object.entries(data).map(([id,r])=>`<tr data-id="${id}">${cols.map(f=>`<td>${cell(f,r[f[0]]??'',r)}</td>`).join('')}<td style="white-space:nowrap">${k==='maschinen'?'<button class="btn sm sig" data-a="det">Details / QR</button> ':''}${W?`${m.ret&&r.status==='aktiv'?'<button class="btn sm sig" data-a="ret">Rückgabe</button> ':''}<button class="btn sm ghost" data-a="edit">Bearbeiten</button> <button class="btn sm ghost" data-a="del">Löschen</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}"><div class="empty">Noch keine Einträge.</div></td></tr>`}
   </tbody></table></div></div>`;
   $('#q').oninput=e=>el.querySelectorAll('tbody tr').forEach(t=>t.classList.toggle('hide',!t.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
   if(W)$('#add').onclick=()=>form(k,null,{});
+  if(k==='maschinen')$('#pall').onclick=()=>printLabels(Object.entries(data));
   el.querySelectorAll('tr[data-id]').forEach(tr=>tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
     const id=tr.dataset.id,r=data[id],a=b.dataset.a;
+    if(a==='det')return detail(id);
     if(a==='edit')form(k,id,r);
     if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{await db.ref(m.path+'/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
     if(a==='ret'){try{await db.ref(m.path+'/'+id).update({status:'zurückgegeben',returnedAt:firebase.database.ServerValue.TIMESTAMP});await sync(k,{...r,status:'zurückgegeben'});log('Rückgabe',mn(r.machine)+' von '+r.customer);list(k)}catch(x){alert('Nicht möglich: '+x.message)}}
@@ -294,6 +308,41 @@ async function sync(k,o){   // Maschinenstatus nachführen (klappt nur mit Schre
   try{if(!cache.machines||!cache.machines[o.machine])return;
     const s=k==='vermietungen'?(o.status==='aktiv'?'vermietet':'verfügbar'):k==='werkstatt'?(o.status==='erledigt'?'verfügbar':'Werkstatt'):null;
     if(s)await db.ref('machines/'+o.machine+'/status').set(s)}catch(e){}
+}
+
+
+/* ---------- QR-Code, Detailseite, Etiketten ---------- */
+const murl=id=>location.origin+location.pathname+'?m='+encodeURIComponent(id);
+function qrSvg(text){
+  const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount();let d='';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+4} ${r+4}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n+8} ${n+8}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="QR-Code"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+const label=(id,m)=>`<div class="lbl"><img src="logo.png" alt=""><div class="lq">${qrSvg(murl(id))}</div><b>${esc(m.name)}</b><span>${esc([m.maker,m.model].filter(Boolean).join(' '))}</span><span>Seriennr.: ${esc(m.serial||'–')}</span><small>ID: ${esc(id)}</small></div>`;
+function printLabels(items){
+  if(!items.length){alert('Keine Maschinen vorhanden.');return}
+  $('#label').innerHTML=items.map(([id,m])=>label(id,m)).join('');
+  log('QR-Etiketten gedruckt',items.length===1?items[0][1].name:items.length+' Maschinen');
+  setTimeout(()=>window.print(),300);
+}
+async function detail(id){
+  const el=$('#main'),M=MODS.maschinen;el.innerHTML='<p class="demo">Lade …</p>';
+  const m=await val('machines/'+id);
+  if(m===null||!Object.keys(m).length){el.innerHTML=head('Maschine','')+'<div class="msg err">Maschine nicht gefunden oder kein Zugriff.</div><p><button class="btn ghost" id="bk">Zurück zur Liste</button></p>';$('#bk').onclick=()=>{view='maschinen';buildNav();render()};return}
+  const [r,w,d]=await Promise.all(['rentals','workshop','machineFiles'].map(val));
+  const mine=o=>o===null?null:Object.values(o).filter(x=>x.machine===id);
+  const fv=(f,v)=>v===''||v==null?'–':f[0]==='status'?`<span class="badge ${BADGE[v]||''}">${esc(v)}</span>`:f[2]==='date'?esc(new Date(v).toLocaleDateString('de-DE')):esc(v);
+  const sec=(t,a,fn)=>a===null?'':`<div class="panel" style="margin-top:16px"><h3>${t}</h3>${a.length?`<ul class="act">${a.map(fn).join('')}</ul>`:'<div class="empty">Keine Einträge.</div>'}</div>`;
+  el.innerHTML=head(esc(m.name),esc([m.maker,m.model].filter(Boolean).join(' '))||'Maschine',
+    `<div class="tools" style="margin:0"><button class="btn ghost" id="bk">Zurück</button>${canW(M)?'<button class="btn ghost" id="ed">Bearbeiten</button>':''}<button class="btn sig" id="pr">QR-Etikett drucken</button></div>`)+
+  `<div class="grid" style="grid-template-columns:1.6fr 1fr"><div class="panel"><h3>Maschinendaten</h3><table><tbody>${M.f.map(f=>`<tr><th style="width:42%">${f[1]}</th><td>${fv(f,m[f[0]])}</td></tr>`).join('')}</tbody></table></div>
+  <div class="panel" style="text-align:center"><h3>QR-Code</h3><div style="max-width:240px;margin:0 auto;border:1px solid var(--line)">${qrSvg(murl(id))}</div><p class="demo" style="margin-top:10px;word-break:break-all">${esc(murl(id))}</p><p class="demo">Scannen öffnet diese Maschine in VE-Log. Anmeldung ist nötig.</p></div></div>`+
+  sec('Vermietungen',mine(r),x=>`<li>${esc(x.customer)} <span class="badge ${BADGE[x.status]||''}">${esc(x.status)}</span><time>${esc(x.from||'')} bis ${esc(x.to||'')}</time></li>`)+
+  sec('Werkstatt und Wartung',mine(w),x=>`<li>${esc(x.title)} <span class="badge ${BADGE[x.status]||''}">${esc(x.status)}</span><time>${esc(x.kind)} · fällig ${esc(x.due||'–')}</time></li>`)+
+  sec('Dokumente',mine(d),x=>`<li>${esc(x.title)} ${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Öffnen</a>`:''}<time>${esc(x.cat)}</time></li>`);
+  $('#bk').onclick=()=>{view='maschinen';buildNav();render()};
+  $('#pr').onclick=()=>printLabels([[id,m]]);
+  if(canW(M)){cache.machines=null;$('#ed').onclick=()=>form('maschinen',id,m)}
 }
 
 /* ---------- Berichte ---------- */
