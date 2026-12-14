@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#1d2a31;--ink2:#2b3b44;--steel:#e8ecee;--paper:#f6f7f8;--card:#fff;--line:#d9dfe2;--txt:#1d2a31;--mute:#65767f;--sig:#f2b705;--ok:#2e7d5b;--bad:#b83a2e;--info:#2f6f9f}
-@media(prefers-color-scheme:dark){:root{--paper:#141c20;--card:#1c272d;--line:#2e3d45;--txt:#e8ecee;--mute:#93a4ad;--steel:#243138}}
+:root{--ink:#2f3136;--ink2:#41444b;--steel:#e9eaec;--paper:#f5f5f6;--card:#fff;--line:#d8dadd;--txt:#2a2c31;--mute:#646a72;--sig:#7b2e2d;--ok:#2e7d5b;--bad:#b3261e;--info:#4b5d73}
+@media(prefers-color-scheme:dark){:root{--paper:#17181b;--card:#202226;--line:#33363c;--txt:#e9eaec;--mute:#9aa0a8;--steel:#2a2c31;--sig:#8f3736}}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{font:15px/1.5 Barlow,system-ui,sans-serif;background:var(--paper);color:var(--txt)}
 h1,h2,h3{font-family:'Barlow Condensed',sans-serif;font-weight:600;margin:0;letter-spacing:.2px}
@@ -31,7 +31,7 @@ button,input,select{font:inherit}
 label{display:block;font-weight:500;margin:14px 0 5px;font-size:14px}
 input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt)}
 .btn{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:11px 16px;cursor:pointer;font-weight:600}
-.btn.sig{background:var(--sig);color:var(--ink)}.btn.ghost{background:none;color:var(--txt);border:1px solid var(--line)}
+.btn.sig{background:var(--sig);color:#fff}.btn.ghost{background:none;color:var(--txt);border:1px solid var(--line)}
 .btn.full{width:100%;margin-top:20px}.btn.sm{padding:5px 10px;font-size:13px}
 .msg{margin-top:14px;padding:10px 12px;border-radius:6px;font-size:14px}
 .msg.err{background:#b83a2e22;color:var(--bad)}.msg.okm{background:#2e7d5b22;color:var(--ok)}
@@ -43,7 +43,7 @@ aside{background:var(--ink);color:#fff;padding:18px 12px;display:flex;flex-direc
 aside .logo{padding:6px 10px 18px}
 .nav{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:none;border:0;color:#b9c6cc;padding:10px 12px;border-radius:6px;cursor:pointer}
 .nav small{display:block;font-size:12px;opacity:.7;line-height:1.2}
-.nav:hover{background:var(--ink2)}.nav[aria-current=page]{background:var(--sig);color:var(--ink);font-weight:600}
+.nav:hover{background:var(--ink2)}.nav[aria-current=page]{background:var(--sig);color:#fff;font-weight:600}
 .nav svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .who{margin-top:auto;padding:12px;border-top:1px solid var(--ink2);font-size:13px;color:#b9c6cc}
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--steel);color:var(--txt)}
@@ -69,14 +69,14 @@ td{padding:10px;border-bottom:1px solid var(--line)}
 #app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:8px}aside .logo,.who{display:none}.nav small{display:none}.nav{width:auto;white-space:nowrap}
 main{padding:20px 16px}.grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){.kpi{animation:up .4s both}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
-dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:22px;width:min(92vw,520px);max-height:90vh}dialog::backdrop{background:#0008}dialog h3{font-size:26px;margin-bottom:6px}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt);font:inherit}.tools{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}</style>
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:22px;width:min(92vw,520px);max-height:90vh}dialog::backdrop{background:#0008}dialog h3{font-size:26px;margin-bottom:6px}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt);font:inherit}.tools{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}.logoimg{display:block;background:#fff;border-radius:10px;padding:8px 12px;height:auto}.hero .logoimg{width:230px}aside .logoimg{width:100%;margin:2px 0 14px}</style>
 </head>
 <body>
 
 <!-- ========== LOGIN / REGISTRIERUNG ========== -->
 <section id="auth" class="hide">
   <div class="hero">
-    <div class="logo"><i>VE</i> VE-Log 2.0</div>
+    <img class="logoimg" src="logo.png" alt="VE-Log GmbH">
     <div style="position:relative;z-index:1">
       <h1>Maschinen, Vermietung und Werkstatt an einem Ort.</h1>
       <p>Melde dich an oder beantrage ein Konto. Ein Superadmin schaltet neue Konten frei.</p>
@@ -116,7 +116,7 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 <!-- ========== APP ========== -->
 <div id="app" class="hide">
   <aside>
-    <div class="logo"><i>VE</i> VE-Log 2.0</div>
+    <img class="logoimg" src="logo.png" alt="VE-Log GmbH">
     <nav id="nav" aria-label="Hauptmenü"></nav>
     <div class="who"><div id="who-n"></div><span class="badge" id="who-r"></span><br><button class="link" id="out2" style="color:#b9c6cc;margin-top:8px">Abmelden</button></div>
   </aside>
