@@ -1,5 +1,3 @@
-{
-  "projects": {
-    "default": "DEINE-FIREBASE-PROJEKT-ID"
-  }
-}
+node_modules/
+functions/.env
+serviceAccountKey.json
