@@ -2,79 +2,73 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "users": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.role === 'superadmin' || auth.token.role === 'admin')",
-        ".write": false
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || (auth.uid === $uid && !data.exists() && newData.child('role').val() === 'pending'))",
+        ".validate": "newData.hasChildren(['email','role'])"
       }
     },
-
     "userPermissions": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.role === 'superadmin' || auth.token.role === 'admin')",
-        ".write": "auth != null && auth.token.role === 'superadmin'"
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'superadmin'"
       }
     },
-
     "machines": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('machines').child('view').val() === true)",
-      ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin')",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('machines').child('view').val() === true)",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$machineId": {
         "notes": {
-          ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('machines').child('editNotes').val() === true)"
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('machines').child('editNotes').val() === true)"
         },
         "checklists": {
-          ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('machines').child('use').val() === true)"
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('machines').child('use').val() === true)"
         }
       }
     },
-
     "rentals": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('rentals').child('view').val() === true)",
-      ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('rentals').child('create').val() === true || root.child('userPermissions').child(auth.uid).child('rentals').child('edit').val() === true)"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('rentals').child('view').val() === true)",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('rentals').child('create').val() === true || root.child('userPermissions').child(auth.uid).child('rentals').child('edit').val() === true)"
     },
-
     "machineFiles": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('view').val() === true)",
-      ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('upload').val() === true)"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('view').val() === true)",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('upload').val() === true)"
     },
-
     "workshop": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('workshop').child('view').val() === true)",
-      ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('workshop').child('edit').val() === true)"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('workshop').child('view').val() === true)",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('workshop').child('edit').val() === true)"
     },
-
     "warehouse": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('warehouse').child('view').val() === true)",
-      ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('warehouse').child('edit').val() === true)"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('warehouse').child('view').val() === true)",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('warehouse').child('edit').val() === true)"
     },
-
     "guestShares": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid && auth.token.role === 'guest'",
-        ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin')",
+        ".read": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('role').val() === 'guest'",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
         "items": {
           "$itemId": {
-            ".read": "auth != null && auth.uid === $uid && auth.token.role === 'guest' && data.child('active').val() === true"
+            ".read": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('role').val() === 'guest' && data.child('active').val() === true"
           }
         }
       }
     },
-
     "reports": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('reports').child('view').val() === true)",
-      ".write": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin')"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('reports').child('view').val() === true)",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
-
     "settings": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('settings').child('view').val() === true)",
-      ".write": "auth != null && auth.token.role === 'superadmin'"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('settings').child('view').val() === true)",
+      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'superadmin'"
     },
-
     "auditLogs": {
-      ".read": "auth != null && (auth.token.role === 'superadmin' || auth.token.role === 'admin' || root.child('userPermissions').child(auth.uid).child('reports').child('view').val() === true)",
-      ".write": false
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('reports').child('view').val() === true)",
+      "$logId": {
+        ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('email').val() === auth.token.email && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'employee' || root.child('users').child(auth.uid).child('role').val() === 'guest')",
+        ".validate": "newData.hasChildren(['uid','email','action','ts'])"
+      }
     }
   }
 }

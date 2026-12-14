@@ -170,10 +170,10 @@ const MENU = [
   ['einstellungen','Einstellungen','System und Unternehmensdaten']
 ];
 /* ===== Rollen: superadmin, admin, employee, guest (Custom Claim "role") ===== */
-let me=null, view='dashboard', cache={};
+let me=null, view='dashboard', cache={}, regName=null;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const call=(n,d)=>fn.httpsCallable(n)(d).then(r=>r.data);
-const log=(a,d)=>call('logAudit',{action:a,detail:d||''}).catch(()=>{});
+const log=(a,d)=>{try{db.ref('auditLogs').push({uid:me.uid,email:me.email,action:a,detail:d||'',ts:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{})}catch(e){}};
 const val=async p=>{try{return (await db.ref(p).get()).val()||{}}catch(e){return null}};
 const priv=()=>me.role==='superadmin'||me.role==='admin';
 const can=(m,a)=>priv()||!!(me.perms[m]&&me.perms[m][a]);
@@ -208,9 +208,8 @@ function errText(e){const m={'auth/invalid-credential':'E-Mail oder Passwort ist
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const reg=b.dataset.tab==='register';document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));$('#f-login').classList.toggle('hide',reg);$('#f-reg').classList.toggle('hide',!reg);msg('')});
 $('#f-login').onsubmit=async e=>{e.preventDefault();msg('');try{await auth.signInWithEmailAndPassword($('#l-mail').value.trim(),$('#l-pw').value)}catch(x){msg(errText(x))}};
 $('#f-reg').onsubmit=async e=>{e.preventDefault();msg('');try{
-  const c=await auth.createUserWithEmailAndPassword($('#r-mail').value.trim(),$('#r-pw').value);
+  regName=$('#r-name').value.trim();const c=await auth.createUserWithEmailAndPassword($('#r-mail').value.trim(),$('#r-pw').value);
   await c.user.updateProfile({displayName:$('#r-name').value.trim()});
-  await call('completeProfile',{name:$('#r-name').value.trim()}).catch(()=>{});
 }catch(x){msg(errText(x))}};
 $('#forgot').onclick=async()=>{const m=$('#l-mail').value.trim();if(!m){msg('Gib oben deine E-Mail ein, dann senden wir dir einen Link.');return}try{await auth.sendPasswordResetEmail(m);msg('Wir haben dir einen Link zum Zurücksetzen gesendet.',true)}catch(x){msg(errText(x))}};
 $('#out1').onclick=$('#out2').onclick=()=>auth.signOut();
@@ -219,9 +218,11 @@ $('#chk').onclick=()=>location.reload();
 auth.onAuthStateChanged(async u=>{
   if(!u){me=null;show('auth');return}
   try{
-    const tok=await u.getIdTokenResult(true), role=tok.claims.role;
-    me={uid:u.uid,name:u.displayName||u.email,email:u.email,role,perms:{}};
-    if(!ROLES[role]){show('pending');return}            // ohne Claim = noch nicht freigeschaltet
+    let p=null;try{p=(await db.ref('users/'+u.uid).get()).val()}catch(e){}
+    if(!p){p={name:regName||u.displayName||u.email,email:u.email,role:'pending',createdAt:firebase.database.ServerValue.TIMESTAMP};try{await db.ref('users/'+u.uid).set(p)}catch(e){}}
+    const role=p.role;
+    me={uid:u.uid,name:p.name||u.displayName||u.email,email:u.email,role,perms:{}};
+    if(!ROLES[role]){const bl=role==='blocked';$('#pending h2').textContent=bl?'Dein Konto ist gesperrt':'Dein Konto wartet auf Freischaltung';$('#pending p').textContent=bl?'Bitte wende dich an den Administrator.':'Ein Superadmin muss dein Konto prüfen und eine Rolle vergeben. Danach kannst du dich hier wieder anmelden.';show('pending');return}
     me.perms=(await val('userPermissions/'+u.uid))||{};
     $('#who-n').textContent=me.name;$('#who-r').textContent=ROLES[role];
     view='dashboard';const dl=new URLSearchParams(location.search).get('m');if(dl&&can('machines','view'))view='maschinen';buildNav();show('app');(dl&&view==='maschinen')?detail(dl):render();
@@ -374,20 +375,38 @@ async function settings(){
 /* ---------- Benutzer, Rollen, Rechte ---------- */
 async function users(){
   const el=$('#main'),sup=me.role==='superadmin';
-  let L;try{L=await call('listUsers')}catch(x){const c=String(x.code||''),t=/not-found|internal|unavailable/.test(c)?'Die Cloud Functions sind noch nicht eingerichtet. Führe im Projektordner <code>firebase deploy --only functions</code> aus.':/permission-denied|unauthenticated/.test(c)?'Keine Berechtigung. Melde dich ab und wieder an, damit deine Rolle geladen wird.':esc(x.message);el.innerHTML=head('Benutzer','Konten, Rollen und Rechte')+`<div class="msg err">${t}</div>`;return}
-  const E=Object.entries(L).sort((a,b)=>(a[1].status==='pending'?-1:1)-(b[1].status==='pending'?-1:1));
-  el.innerHTML=head('Benutzer','Konten, Rollen und Rechte')+`<div class="panel"><div class="tw"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody>
-  ${E.map(([id,u])=>`<tr data-id="${id}"><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
-  <td>${sup&&id!==me.uid?`<select class="r" aria-label="Rolle">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===u.role?'selected':''}>${v}</option>`).join('')}</select>`:esc(ROLES[u.role]||u.role)}</td>
-  <td><span class="badge ${u.status==='active'?'b-ok':u.status==='blocked'?'b-bad':'b-warn'}">${u.status==='active'?'Aktiv':u.status==='blocked'?'Gesperrt':'Wartet'}</span></td>
-  <td style="white-space:nowrap">${id===me.uid?'<span class="demo">Dein Konto</span>':''}${sup&&id!==me.uid?`<button class="btn sm sig" data-a="ok">${u.status==='active'?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button>`:''}</td></tr>`).join('')}
-  </tbody></table></div></div>`;
-  el.querySelectorAll('tr[data-id]').forEach(tr=>tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
-    const id=tr.dataset.id,a=b.dataset.a,role=tr.querySelector('.r').value;
-    if(a==='perm')return perms(id,L[id].name);
-    try{await call('setUserRole',{uid:id,role,status:a==='ok'?'active':'blocked'});users()}catch(x){alert(x.message)}
-  }));
+  let L;try{L=(await db.ref('users').get()).val()||{}}catch(x){el.innerHTML=head('Benutzer','Konten, Rollen und Rechte')+`<div class="msg err">Keine Berechtigung: ${esc(x.message)}</div>`;return}
+  const E=Object.entries(L).sort((a,b)=>(a[1].role==='pending'?0:1)-(b[1].role==='pending'?0:1)||String(a[1].email).localeCompare(String(b[1].email)));
+  const S=r=>r==='pending'?['Wartet','b-warn']:r==='blocked'?['Gesperrt','b-bad']:['Aktiv','b-ok'];
+  el.innerHTML=head('Benutzer','Konten, Rollen und Rechte',sup?'<button class="btn sig" id="nu">Neuen Benutzer anlegen</button>':'')+`<div class="panel"><div class="tw"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody>
+  ${E.map(([id,u])=>{const s=S(u.role),own=id===me.uid;return `<tr data-id="${id}"><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
+  <td>${sup&&!own?`<select class="r" aria-label="Rolle">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===(ROLES[u.role]?u.role:'employee')?'selected':''}>${v}</option>`).join('')}</select>`:esc(ROLES[u.role]||'–')}</td>
+  <td><span class="badge ${s[1]}">${s[0]}</span></td>
+  <td style="white-space:nowrap">${own?'<span class="demo">Dein Konto</span>':''}${sup&&!own?`<button class="btn sm sig" data-a="ok">${ROLES[u.role]?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button> <button class="btn sm ghost" data-a="mail">Passwort-Mail</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="5">Noch keine Konten.</td></tr>'}
+  </tbody></table></div><p class="demo" style="margin-top:12px">Änderungen gelten sofort. Die betroffene Person muss die Seite neu laden.</p></div>`;
+  el.querySelectorAll('tr[data-id]').forEach(tr=>{const id=tr.dataset.id,u=L[id];
+    tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;
+      try{
+        if(a==='perm')return perms(id,u.name);
+        if(a==='mail'){await auth.sendPasswordResetEmail(u.email);alert('Der Link zum Zurücksetzen wurde an '+u.email+' gesendet.');return}
+        const role=a==='ok'?tr.querySelector('.r').value:'blocked';
+        await db.ref('users/'+id).update({role,status:a==='ok'?'active':'blocked'});
+        log(a==='ok'?'Benutzer freigeschaltet':'Benutzer gesperrt',u.email+' → '+role);users();
+      }catch(x){alert('Nicht möglich: '+x.message)}})});
+  if(sup)$('#nu').onclick=newUser;
 }
+function newUser(){const d=$('#dlg');
+  d.innerHTML=`<form id="df"><h3>Neuen Benutzer anlegen</h3><label>Name<input name="name" required></label><label>E-Mail<input name="email" type="email" required></label><label>Passwort (mindestens 8 Zeichen)<input name="pw" type="text" minlength="8" required></label><label>Rolle<select name="role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='employee'?'selected':''}>${v}</option>`).join('')}</select></label><div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Anlegen</button></div></form>`;
+  $('#dx').onclick=()=>d.close();
+  $('#df').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));
+    try{
+      const a2=firebase.apps.find(a=>a.name==='second')||firebase.initializeApp(firebaseConfig,'second');
+      const c=await a2.auth().createUserWithEmailAndPassword(o.email.trim(),o.pw);
+      await c.user.updateProfile({displayName:o.name});await a2.auth().signOut();
+      await db.ref('users/'+c.user.uid).set({name:o.name,email:o.email.trim(),role:o.role,status:'active',createdAt:firebase.database.ServerValue.TIMESTAMP});
+      log('Benutzer angelegt',o.email);d.close();users();
+    }catch(x){alert('Nicht möglich: '+errText(x))}};
+  d.showModal()}
 async function perms(uid,name){
   const p=await val('userPermissions/'+uid)||{},d=$('#dlg');
   d.innerHTML=`<form id="df"><h3>Rechte: ${esc(name)}</h3><p class="demo">Gilt für Mitarbeiter. Admins und Superadmins haben diese Rechte immer.</p>`+PERMS.map(([m,t,A])=>`<div style="margin:10px 0"><b>${t}</b><br>${A.map(([a,l])=>`<label style="display:inline-flex;gap:6px;margin:4px 14px 0 0;align-items:center"><input type="checkbox" style="width:auto" name="${m}.${a}" ${p[m]&&p[m][a]?'checked':''}>${l}</label>`).join('')}</div>`).join('')+`<div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Speichern</button></div></form>`;
