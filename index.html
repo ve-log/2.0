@@ -1,13 +1,350 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="de">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#20242c" />
-    <title>VE-Log | Baumaschinenverwaltung</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VE-Log 2.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2a31;--ink2:#2b3b44;--steel:#e8ecee;--paper:#f6f7f8;--card:#fff;--line:#d9dfe2;--txt:#1d2a31;--mute:#65767f;--sig:#f2b705;--ok:#2e7d5b;--bad:#b83a2e;--info:#2f6f9f}
+@media(prefers-color-scheme:dark){:root{--paper:#141c20;--card:#1c272d;--line:#2e3d45;--txt:#e8ecee;--mute:#93a4ad;--steel:#243138}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:15px/1.5 Barlow,system-ui,sans-serif;background:var(--paper);color:var(--txt)}
+h1,h2,h3{font-family:'Barlow Condensed',sans-serif;font-weight:600;margin:0;letter-spacing:.2px}
+button,input,select{font:inherit}
+:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.hide{display:none!important}
+/* Auth */
+#auth{min-height:100%;display:grid;grid-template-columns:1.1fr 1fr}
+.hero{background:var(--ink);color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;inset:auto -40px -40px auto;width:320px;height:320px;background:repeating-linear-gradient(135deg,var(--sig) 0 22px,var(--ink) 22px 44px);opacity:.9;transform:rotate(0)}
+.logo{font:700 30px 'Barlow Condensed';display:flex;align-items:center;gap:10px}
+.logo i{width:34px;height:34px;background:var(--sig);color:var(--ink);display:grid;place-items:center;border-radius:6px;font-style:normal}
+.hero h1{font-size:56px;line-height:1;max-width:460px}
+.hero p{color:#b9c6cc;max-width:420px;position:relative;z-index:1}
+.formside{display:grid;place-items:center;padding:32px;background:var(--paper)}
+.box{width:100%;max-width:400px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.tabs button{background:none;border:0;padding:10px 14px;color:var(--mute);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:500}
+.tabs button[aria-selected=true]{color:var(--txt);border-color:var(--sig)}
+label{display:block;font-weight:500;margin:14px 0 5px;font-size:14px}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt)}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:11px 16px;cursor:pointer;font-weight:600}
+.btn.sig{background:var(--sig);color:var(--ink)}.btn.ghost{background:none;color:var(--txt);border:1px solid var(--line)}
+.btn.full{width:100%;margin-top:20px}.btn.sm{padding:5px 10px;font-size:13px}
+.msg{margin-top:14px;padding:10px 12px;border-radius:6px;font-size:14px}
+.msg.err{background:#b83a2e22;color:var(--bad)}.msg.okm{background:#2e7d5b22;color:var(--ok)}
+.link{background:none;border:0;color:var(--info);cursor:pointer;padding:0;text-decoration:underline}
+.wait{max-width:460px;text-align:center;padding:40px}
+/* App */
+#app{display:grid;grid-template-columns:250px 1fr;min-height:100%}
+aside{background:var(--ink);color:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+aside .logo{padding:6px 10px 18px}
+.nav{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:none;border:0;color:#b9c6cc;padding:10px 12px;border-radius:6px;cursor:pointer}
+.nav small{display:block;font-size:12px;opacity:.7;line-height:1.2}
+.nav:hover{background:var(--ink2)}.nav[aria-current=page]{background:var(--sig);color:var(--ink);font-weight:600}
+.nav svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.who{margin-top:auto;padding:12px;border-top:1px solid var(--ink2);font-size:13px;color:#b9c6cc}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--steel);color:var(--txt)}
+.b-ok{background:#2e7d5b2a;color:var(--ok)}.b-bad{background:#b83a2e2a;color:var(--bad)}.b-warn{background:#f2b70533;color:#9a7300}.b-info{background:#2f6f9f2a;color:var(--info)}
+main{padding:28px 34px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.top h2{font-size:34px}.top p{margin:2px 0 0;color:var(--mute)}
+.demo{font-size:12px;color:var(--mute);margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;border-left:5px solid var(--sig)}
+.kpi b{font:700 38px/1 'Barlow Condensed';display:block}.kpi span{color:var(--mute);font-size:14px}
+.kpi.k2{border-left-color:var(--ok)}.kpi.k3{border-left-color:var(--info)}.kpi.k4{border-left-color:var(--bad)}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
+.panel h3{font-size:22px;margin-bottom:12px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line)}
+.bar{height:10px;background:var(--steel);border-radius:5px;overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--sig)}
+.act{list-style:none;margin:0;padding:0}.act li{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.act time{display:block;color:var(--mute);font-size:12px}
+.empty{padding:36px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:8px}
+@media(max-width:860px){#auth{grid-template-columns:1fr}.hero{padding:28px;min-height:230px}.hero h1{font-size:38px}.hero:after{width:180px;height:180px}
+#app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:8px}aside .logo,.who{display:none}.nav small{display:none}.nav{width:auto;white-space:nowrap}
+main{padding:20px 16px}.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.kpi{animation:up .4s both}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:22px;width:min(92vw,520px);max-height:90vh}dialog::backdrop{background:#0008}dialog h3{font-size:26px;margin-bottom:6px}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt);font:inherit}.tools{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}</style>
+</head>
+<body>
+
+<!-- ========== LOGIN / REGISTRIERUNG ========== -->
+<section id="auth" class="hide">
+  <div class="hero">
+    <div class="logo"><i>VE</i> VE-Log 2.0</div>
+    <div style="position:relative;z-index:1">
+      <h1>Maschinen, Vermietung und Werkstatt an einem Ort.</h1>
+      <p>Melde dich an oder beantrage ein Konto. Ein Superadmin schaltet neue Konten frei.</p>
+    </div>
+    <div></div>
+  </div>
+  <div class="formside"><div class="box">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="login" aria-selected="true">Anmelden</button>
+      <button role="tab" data-tab="register" aria-selected="false">Konto erstellen</button>
+    </div>
+    <form id="f-login">
+      <label for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" required>
+      <label for="l-pw">Passwort</label><input id="l-pw" type="password" autocomplete="current-password" required>
+      <button class="btn sig full" type="submit">Anmelden</button>
+      <p style="margin:14px 0 0"><button type="button" class="link" id="forgot">Passwort vergessen?</button></p>
+    </form>
+    <form id="f-reg" class="hide">
+      <label for="r-name">Name</label><input id="r-name" autocomplete="name" required>
+      <label for="r-mail">E-Mail</label><input id="r-mail" type="email" autocomplete="username" required>
+      <label for="r-pw">Passwort (mindestens 8 Zeichen)</label><input id="r-pw" type="password" minlength="8" autocomplete="new-password" required>
+      <button class="btn sig full" type="submit">Konto beantragen</button>
+    </form>
+    <div id="amsg" role="alert"></div>
+  </div></div>
+</section>
+
+<!-- ========== WARTEN AUF FREISCHALTUNG ========== -->
+<section id="pending" class="hide" style="min-height:100%;display:none;place-items:center">
+  <div class="wait">
+    <h2 style="font-size:34px">Dein Konto wartet auf Freischaltung</h2>
+    <p style="color:var(--mute)">Ein Superadmin muss dein Konto prüfen und eine Rolle vergeben. Danach kannst du dich hier wieder anmelden.</p>
+    <button class="btn sig" id="chk">Status prüfen</button> <button class="btn ghost" id="out1">Abmelden</button>
+  </div>
+</section>
+
+<!-- ========== APP ========== -->
+<div id="app" class="hide">
+  <aside>
+    <div class="logo"><i>VE</i> VE-Log 2.0</div>
+    <nav id="nav" aria-label="Hauptmenü"></nav>
+    <div class="who"><div id="who-n"></div><span class="badge" id="who-r"></span><br><button class="link" id="out2" style="color:#b9c6cc;margin-top:8px">Abmelden</button></div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<dialog id="dlg"></dialog>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<script>
+
+/* 1) HIER DEINE FIREBASE-WERTE EINTRAGEN (Projekteinstellungen → Deine Apps → Web-App) */
+const firebaseConfig = {
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  databaseURL: "https://DEIN_PROJEKT-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "DEIN_PROJEKT",
+  appId: "DEINE_APP_ID"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.database(), fn = firebase.functions();
+
+const $ = s => document.querySelector(s);
+const ROLES = {superadmin:'Superadmin', admin:'Admin', employee:'Mitarbeiter', guest:'Gast'};
+const ICON = {
+  dashboard:'<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',
+  maschinen:'<path d="M3 17h13l3-6h-6l-2-5H5v11"/><circle cx="7" cy="18" r="2"/><circle cx="16" cy="18" r="2"/>',
+  vermietungen:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/>',
+  werkstatt:'<path d="M14 6a4 4 0 0 0-5 5l-6 6 3 3 6-6a4 4 0 0 0 5-5l-3 3-2-2z"/>',
+  lager:'<path d="M3 8l9-5 9 5v10l-9 4-9-4z"/><path d="M3 8l9 5 9-5M12 13v9"/>',
+  dokumente:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  berichte:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  benutzer:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a3.5 3.5 0 0 1 0 7M22 21c0-3-1.5-4.5-4-5.3"/>',
+  einstellungen:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'
+};
+const MENU = [
+  ['dashboard','Dashboard','Übersicht und Kennzahlen'],
+  ['maschinen','Maschinen','Maschinen verwalten und überwachen'],
+  ['vermietungen','Vermietungen','Buchungen und Rückgaben'],
+  ['werkstatt','Werkstatt','Reparaturen und Wartungen'],
+  ['lager','Lager','Ersatzteile und Bestände'],
+  ['dokumente','Dokumente','Maschinenunterlagen und Dateien'],
+  ['berichte','Berichte','Auswertungen und Statistiken'],
+  ['benutzer','Benutzer','Konten, Rollen und Rechte'],
+  ['einstellungen','Einstellungen','System und Unternehmensdaten']
+];
+/* ===== Rollen: superadmin, admin, employee, guest (Custom Claim "role") ===== */
+let me=null, view='dashboard', cache={};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const call=(n,d)=>fn.httpsCallable(n)(d).then(r=>r.data);
+const log=(a,d)=>call('logAudit',{action:a,detail:d||''}).catch(()=>{});
+const val=async p=>{try{return (await db.ref(p).get()).val()||{}}catch(e){return null}};
+const priv=()=>me.role==='superadmin'||me.role==='admin';
+const can=(m,a)=>priv()||!!(me.perms[m]&&me.perms[m][a]);
+const head=(t,s,x='')=>`<div class="top"><div><h2>${t}</h2><p>${s}</p></div>${x}</div>`;
+const fmt=t=>t?new Date(t).toLocaleString('de-DE'):'';
+const BADGE={'verfügbar':'b-ok','erledigt':'b-ok','zurückgegeben':'b-ok','aktiv':'b-info','vermietet':'b-info','in Arbeit':'b-info','offen':'b-warn','Werkstatt':'b-warn','defekt':'b-bad'};
+const MODS={
+ maschinen:{p:'machines',path:'machines',t:'Maschinen',s:'Maschinen verwalten und überwachen',w:null,f:[['name','Bezeichnung'],['type','Typ'],['serial','Seriennummer'],['status','Status','select',['verfügbar','vermietet','Werkstatt','defekt']],['notes','Notizen','area']]},
+ vermietungen:{p:'rentals',path:'rentals',t:'Vermietungen',s:'Buchungen und Rückgaben',w:['create','edit'],ret:1,f:[['machine','Maschine','machine'],['customer','Kunde'],['from','Von','date'],['to','Bis','date'],['status','Status','select',['aktiv','zurückgegeben']]]},
+ werkstatt:{p:'workshop',path:'workshop',t:'Werkstatt',s:'Reparaturen und Wartungen',w:['edit'],f:[['machine','Maschine','machine'],['title','Auftrag'],['kind','Art','select',['Reparatur','Wartung']],['status','Status','select',['offen','in Arbeit','erledigt']],['due','Fällig am','date']]},
+ lager:{p:'warehouse',path:'warehouse',t:'Lager',s:'Ersatzteile und Bestände',w:['edit'],f:[['name','Teil'],['sku','Artikelnr.'],['qty','Bestand','number'],['min','Mindestbestand','number'],['loc','Lagerort']]},
+ dokumente:{p:'documents',path:'machineFiles',t:'Dokumente',s:'Maschinenunterlagen und Dateien',w:['upload'],f:[['title','Titel'],['machine','Maschine','machine'],['cat','Kategorie','select',['Handbuch','Prüfbericht','Rechnung','Sonstiges']],['url','Link zur Datei','url']]}
+};
+const PERMS=[['machines','Maschinen',[['view','ansehen'],['use','Checklisten'],['editNotes','Notizen']]],['rentals','Vermietungen',[['view','ansehen'],['create','anlegen'],['edit','bearbeiten']]],['documents','Dokumente',[['view','ansehen'],['upload','anlegen']]],['workshop','Werkstatt',[['view','ansehen'],['edit','bearbeiten']]],['warehouse','Lager',[['view','ansehen'],['edit','bearbeiten']]],['reports','Berichte und Audit',[['view','ansehen']]],['settings','Einstellungen',[['view','ansehen']]]];
+const canW=m=>priv()||(m.w||[]).some(a=>can(m.p,a));
+const mn=id=>(cache.machines&&cache.machines[id]&&cache.machines[id].name)||id||'';
+
+/* ---------- Anmeldung ---------- */
+function show(id){['auth','pending','app'].forEach(x=>{const e=$('#'+x);e.classList.add('hide');e.style.display=''});const e=$('#'+id);e.classList.remove('hide');if(id==='pending')e.style.display='grid'}
+function msg(t,ok){$('#amsg').innerHTML=t?`<div class="msg ${ok?'okm':'err'}">${t}</div>`:''}
+function errText(e){const m={'auth/invalid-credential':'E-Mail oder Passwort ist falsch.','auth/email-already-in-use':'Für diese E-Mail gibt es schon ein Konto.','auth/weak-password':'Das Passwort ist zu kurz. Nutze mindestens 8 Zeichen.','auth/invalid-email':'Die E-Mail-Adresse ist ungültig.','auth/user-disabled':'Dieses Konto ist gesperrt.','auth/too-many-requests':'Zu viele Versuche. Warte kurz und probiere es erneut.','auth/network-request-failed':'Keine Verbindung. Prüfe dein Netzwerk.'};return m[e.code]||('Das hat nicht geklappt: '+e.message)}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const reg=b.dataset.tab==='register';document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));$('#f-login').classList.toggle('hide',reg);$('#f-reg').classList.toggle('hide',!reg);msg('')});
+$('#f-login').onsubmit=async e=>{e.preventDefault();msg('');try{await auth.signInWithEmailAndPassword($('#l-mail').value.trim(),$('#l-pw').value)}catch(x){msg(errText(x))}};
+$('#f-reg').onsubmit=async e=>{e.preventDefault();msg('');try{
+  const c=await auth.createUserWithEmailAndPassword($('#r-mail').value.trim(),$('#r-pw').value);
+  await c.user.updateProfile({displayName:$('#r-name').value.trim()});
+  await call('completeProfile',{name:$('#r-name').value.trim()}).catch(()=>{});
+}catch(x){msg(errText(x))}};
+$('#forgot').onclick=async()=>{const m=$('#l-mail').value.trim();if(!m){msg('Gib oben deine E-Mail ein, dann senden wir dir einen Link.');return}try{await auth.sendPasswordResetEmail(m);msg('Wir haben dir einen Link zum Zurücksetzen gesendet.',true)}catch(x){msg(errText(x))}};
+$('#out1').onclick=$('#out2').onclick=()=>auth.signOut();
+$('#chk').onclick=()=>location.reload();
+
+auth.onAuthStateChanged(async u=>{
+  if(!u){me=null;show('auth');return}
+  try{
+    const tok=await u.getIdTokenResult(true), role=tok.claims.role;
+    me={uid:u.uid,name:u.displayName||u.email,email:u.email,role,perms:{}};
+    if(!ROLES[role]){show('pending');return}            // ohne Claim = noch nicht freigeschaltet
+    me.perms=(await val('userPermissions/'+u.uid))||{};
+    $('#who-n').textContent=me.name;$('#who-r').textContent=ROLES[role];
+    view='dashboard';buildNav();render();show('app');
+  }catch(x){show('auth');msg(errText(x))}
+});
+function allowed(){
+  if(me.role==='guest')return ['dashboard'];
+  return MENU.map(m=>m[0]).filter(k=>k==='dashboard'||(k==='benutzer'?priv():MODS[k]?can(MODS[k].p,'view'):can(k==='berichte'?'reports':'settings','view')));
+}
+function buildNav(){
+  const ok=allowed();
+  $('#nav').innerHTML=MENU.filter(m=>ok.includes(m[0])).map(m=>`<button class="nav" data-v="${m[0]}" ${m[0]===view?'aria-current="page"':''}><svg viewBox="0 0 24 24">${ICON[m[0]]}</svg><span>${m[1]}<small>${m[2]}</small></span></button>`).join('');
+  document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{view=b.dataset.v;buildNav();render()});
+}
+async function render(){
+  $('#main').innerHTML='<p class="demo">Lade …</p>';
+  try{ if(view==='dashboard')await dashboard(); else if(MODS[view])await list(view); else if(view==='berichte')await reports(); else if(view==='benutzer')await users(); else await settings(); }
+  catch(x){$('#main').innerHTML=head('Fehler','')+`<div class="msg err">${esc(x.message)}</div>`}
+}
+
+/* ---------- Dashboard ---------- */
+async function dashboard(){
+  const el=$('#main');
+  if(me.role==='guest'){
+    const s=await val('guestShares/'+me.uid+'/items'), it=Object.values(s||{}).filter(i=>i.active===true);
+    el.innerHTML=head('Freigegebene Informationen','Für dich freigegeben')+(it.length?`<div class="panel"><ul class="act">${it.map(i=>`<li><b>${esc(i.title)}</b> ${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">Öffnen</a>`:''}<time>${esc(i.text||'')}</time></li>`).join('')}</ul></div>`:'<div class="empty">Für dich wurde noch nichts freigegeben.</div>');
+    return;
+  }
+  const [m,r,w,l,d]=await Promise.all(['machines','rentals','workshop','warehouse','machineFiles'].map(val));
+  const n=(o,f)=>o===null?'–':Object.values(o).filter(f||(()=>1)).length;
+  let act=[];try{act=Object.values((await db.ref('auditLogs').limitToLast(6).get()).val()||{}).reverse()}catch(e){}
+  el.innerHTML=head('Guten Tag, '+esc(me.name.split(' ')[0]),'Das passiert heute im Betrieb.')+`
+  <div class="kpis">
+   <div class="kpi"><b>${n(m)}</b><span>Maschinen im Bestand</span></div>
+   <div class="kpi k2"><b>${n(m,x=>x.status==='verfügbar')}</b><span>Verfügbar</span></div>
+   <div class="kpi k3"><b>${n(r,x=>x.status==='aktiv')}</b><span>Aktuelle Vermietungen</span></div>
+   <div class="kpi k4"><b>${n(w,x=>x.status!=='erledigt')}</b><span>Offene Werkstattaufträge</span></div>
+   <div class="kpi"><b>${n(l,x=>Number(x.qty)<=Number(x.min))}</b><span>Teile unter Mindestbestand</span></div>
+   <div class="kpi k3"><b>${n(d)}</b><span>Dokumente</span></div></div>
+  <div class="panel"><h3>Aktivitäten</h3>${act.length?`<ul class="act">${act.map(a=>`<li>${esc(a.action)} ${esc(a.detail)}<time>${esc(a.email)} · ${fmt(a.ts)}</time></li>`).join('')}</ul>`:'<div class="empty">Noch keine Aktivitäten oder kein Zugriff auf das Protokoll.</div>'}</div>`;
+}
+
+/* ---------- Generische Listen (Maschinen, Vermietungen, Werkstatt, Lager, Dokumente) ---------- */
+async function list(k){
+  const m=MODS[k],el=$('#main'),data=await val(m.path);
+  if(data===null){el.innerHTML=head(m.t,m.s)+'<div class="msg err">Kein Zugriff auf diese Daten.</div>';return}
+  if(m.f.some(f=>f[2]==='machine'))cache.machines=await val('machines');
+  const W=canW(m), cols=m.f.filter(f=>f[2]!=='area');
+  const cell=(f,v,r)=>f[2]==='machine'?esc(mn(v)):f[2]==='url'?(v?`<a href="${esc(v)}" target="_blank" rel="noopener">Öffnen</a>`:''):f[0]==='status'?`<span class="badge ${BADGE[v]||''}">${esc(v)}</span>`:(f[0]==='qty'&&Number(r.qty)<=Number(r.min))?`<span class="badge b-bad">${esc(v)}</span>`:esc(v);
+  el.innerHTML=head(m.t,m.s,W?'<button class="btn sig" id="add">Neu anlegen</button>':'')+
+  `<div class="panel"><input id="q" placeholder="Suchen …" style="max-width:280px;margin-bottom:12px" aria-label="Suchen"><div class="tw"><table><thead><tr>${cols.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>
+  ${Object.entries(data).map(([id,r])=>`<tr data-id="${id}">${cols.map(f=>`<td>${cell(f,r[f[0]]??'',r)}</td>`).join('')}<td style="white-space:nowrap">${W?`${m.ret&&r.status==='aktiv'?'<button class="btn sm sig" data-a="ret">Rückgabe</button> ':''}<button class="btn sm ghost" data-a="edit">Bearbeiten</button> <button class="btn sm ghost" data-a="del">Löschen</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}"><div class="empty">Noch keine Einträge.</div></td></tr>`}
+  </tbody></table></div></div>`;
+  $('#q').oninput=e=>el.querySelectorAll('tbody tr').forEach(t=>t.classList.toggle('hide',!t.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
+  if(W)$('#add').onclick=()=>form(k,null,{});
+  el.querySelectorAll('tr[data-id]').forEach(tr=>tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
+    const id=tr.dataset.id,r=data[id],a=b.dataset.a;
+    if(a==='edit')form(k,id,r);
+    if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{await db.ref(m.path+'/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
+    if(a==='ret'){try{await db.ref(m.path+'/'+id).update({status:'zurückgegeben',returnedAt:firebase.database.ServerValue.TIMESTAMP});await sync(k,{...r,status:'zurückgegeben'});log('Rückgabe',mn(r.machine)+' von '+r.customer);list(k)}catch(x){alert('Nicht möglich: '+x.message)}}
+  }));
+}
+function form(k,id,rec){
+  const m=MODS[k],d=$('#dlg'),hasM=cache.machines&&Object.keys(cache.machines).length;
+  d.innerHTML=`<form id="df"><h3>${id?'Bearbeiten':'Neu anlegen'}</h3>`+m.f.map(f=>{const v=rec[f[0]]??'',n=f[0];
+    if(f[2]==='select')return `<label>${f[1]}<select name="${n}">${f[3].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></label>`;
+    if(f[2]==='machine'&&hasM)return `<label>${f[1]}<select name="${n}">${Object.entries(cache.machines).map(([i,x])=>`<option value="${i}" ${i===v?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`;
+    if(f[2]==='area')return `<label>${f[1]}<textarea name="${n}" rows="3">${esc(v)}</textarea></label>`;
+    return `<label>${f[1]}<input name="${n}" type="${f[2]==='machine'?'text':f[2]||'text'}" value="${esc(v)}" ${n==='name'||n==='title'?'required':''}></label>`}).join('')+
+    `<div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Speichern</button></div></form>`;
+  $('#dx').onclick=()=>d.close();
+  $('#df').onsubmit=async e=>{e.preventDefault();const o={};
+    new FormData(e.target).forEach((v,n)=>{const f=m.f.find(x=>x[0]===n);o[n]=f[2]==='number'?Number(v):v});
+    try{
+      if(id)await db.ref(m.path+'/'+id).update(o);
+      else{o.createdAt=firebase.database.ServerValue.TIMESTAMP;o.createdBy=me.uid;await db.ref(m.path).push().set(o)}
+      await sync(k,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();list(k);
+    }catch(x){alert('Speichern nicht möglich: '+x.message)}};
+  d.showModal();
+}
+async function sync(k,o){   // Maschinenstatus nachführen (klappt nur mit Schreibrecht auf machines)
+  try{if(!cache.machines||!cache.machines[o.machine])return;
+    const s=k==='vermietungen'?(o.status==='aktiv'?'vermietet':'verfügbar'):k==='werkstatt'?(o.status==='erledigt'?'verfügbar':'Werkstatt'):null;
+    if(s)await db.ref('machines/'+o.machine+'/status').set(s)}catch(e){}
+}
+
+/* ---------- Berichte ---------- */
+const bars=(o,c)=>{const t=Math.max(1,...Object.values(o));return Object.entries(o).map(([k,v])=>`<div>${esc(k)}: ${v}</div><div class="bar"><i style="width:${v/t*100}%;${c||''}"></i></div>`).join('')||'<div class="empty">Keine Daten.</div>'};
+const group=(d,f)=>Object.values(d||{}).reduce((a,x)=>(a[x[f]||'–']=(a[x[f]||'–']||0)+1,a),{});
+async function reports(){
+  const [m,r,w,l]=await Promise.all(['machines','rentals','workshop','warehouse'].map(val));
+  const low=Object.values(l||{}).filter(x=>Number(x.qty)<=Number(x.min));
+  const byC=group(r,'customer');
+  $('#main').innerHTML=head('Berichte','Auswertungen und Statistiken')+`<div class="grid" style="grid-template-columns:1fr 1fr">
+  <div class="panel"><h3>Maschinen nach Status</h3>${m===null?'Kein Zugriff.':bars(group(m,'status'))}</div>
+  <div class="panel"><h3>Vermietungen nach Status</h3>${r===null?'Kein Zugriff.':bars(group(r,'status'),'background:var(--info)')}</div>
+  <div class="panel"><h3>Werkstatt nach Status</h3>${w===null?'Kein Zugriff.':bars(group(w,'status'),'background:var(--bad)')}</div>
+  <div class="panel"><h3>Vermietungen je Kunde</h3>${r===null?'Kein Zugriff.':bars(byC,'background:var(--ok)')}</div>
+  <div class="panel"><h3>Lager unter Mindestbestand</h3>${l===null?'Kein Zugriff.':low.length?`<ul class="act">${low.map(x=>`<li>${esc(x.name)}<time>Bestand ${x.qty} von mindestens ${x.min}</time></li>`).join('')}</ul>`:'<div class="empty">Alle Bestände sind ausreichend.</div>'}</div></div>`;
+}
+
+/* ---------- Einstellungen und Audit ---------- */
+async function settings(){
+  const c=await val('settings/company')||{}, sup=me.role==='superadmin';
+  let a=[];try{a=Object.values((await db.ref('auditLogs').limitToLast(50).get()).val()||{}).reverse()}catch(e){a=null}
+  const F=[['name','Firmenname'],['address','Adresse'],['phone','Telefon'],['email','E-Mail']];
+  $('#main').innerHTML=head('Einstellungen','System und Unternehmensdaten')+`<div class="panel" style="margin-bottom:16px"><h3>Unternehmensdaten</h3><form id="sf" style="max-width:480px">${F.map(f=>`<label>${f[1]}<input name="${f[0]}" value="${esc(c[f[0]])}" ${sup?'':'disabled'}></label>`).join('')}${sup?'<button class="btn sig full">Speichern</button>':'<p class="demo">Nur ein Superadmin kann diese Daten ändern.</p>'}<div id="smsg"></div></form></div>
+  <div class="panel"><h3>Audit-Protokoll</h3>${a===null?'<div class="empty">Kein Zugriff auf das Protokoll.</div>':`<div class="tw"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Aktion</th><th>Details</th></tr></thead><tbody>${a.map(x=>`<tr><td>${fmt(x.ts)}</td><td>${esc(x.email)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')||'<tr><td colspan="4">Noch keine Einträge.</td></tr>'}</tbody></table></div>`}</div>`;
+  if(sup)$('#sf').onsubmit=async e=>{e.preventDefault();const o={};new FormData(e.target).forEach((v,n)=>o[n]=v);
+    try{await db.ref('settings/company').set(o);log('Unternehmensdaten gespeichert');$('#smsg').innerHTML='<div class="msg okm">Gespeichert.</div>'}catch(x){$('#smsg').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}};
+}
+
+/* ---------- Benutzer, Rollen, Rechte ---------- */
+async function users(){
+  const el=$('#main'),sup=me.role==='superadmin';
+  let L;try{L=await call('listUsers')}catch(x){el.innerHTML=head('Benutzer','')+`<div class="msg err">${esc(x.message)}</div>`;return}
+  const E=Object.entries(L).sort((a,b)=>(a[1].status==='pending'?-1:1)-(b[1].status==='pending'?-1:1));
+  el.innerHTML=head('Benutzer','Konten, Rollen und Rechte')+`<div class="panel"><div class="tw"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody>
+  ${E.map(([id,u])=>`<tr data-id="${id}"><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
+  <td>${sup&&id!==me.uid?`<select class="r" aria-label="Rolle">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===u.role?'selected':''}>${v}</option>`).join('')}</select>`:esc(ROLES[u.role]||u.role)}</td>
+  <td><span class="badge ${u.status==='active'?'b-ok':u.status==='blocked'?'b-bad':'b-warn'}">${u.status==='active'?'Aktiv':u.status==='blocked'?'Gesperrt':'Wartet'}</span></td>
+  <td style="white-space:nowrap">${sup&&id!==me.uid?`<button class="btn sm sig" data-a="ok">${u.status==='active'?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button>`:''}</td></tr>`).join('')}
+  </tbody></table></div></div>`;
+  el.querySelectorAll('tr[data-id]').forEach(tr=>tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
+    const id=tr.dataset.id,a=b.dataset.a,role=tr.querySelector('.r').value;
+    if(a==='perm')return perms(id,L[id].name);
+    try{await call('setUserRole',{uid:id,role,status:a==='ok'?'active':'blocked'});users()}catch(x){alert(x.message)}
+  }));
+}
+async function perms(uid,name){
+  const p=await val('userPermissions/'+uid)||{},d=$('#dlg');
+  d.innerHTML=`<form id="df"><h3>Rechte: ${esc(name)}</h3><p class="demo">Gilt für Mitarbeiter. Admins und Superadmins haben diese Rechte immer.</p>`+PERMS.map(([m,t,A])=>`<div style="margin:10px 0"><b>${t}</b><br>${A.map(([a,l])=>`<label style="display:inline-flex;gap:6px;margin:4px 14px 0 0;align-items:center"><input type="checkbox" style="width:auto" name="${m}.${a}" ${p[m]&&p[m][a]?'checked':''}>${l}</label>`).join('')}</div>`).join('')+`<div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Speichern</button></div></form>`;
+  $('#dx').onclick=()=>d.close();
+  $('#df').onsubmit=async e=>{e.preventDefault();const o={};new FormData(e.target).forEach((v,k)=>{const[m,a]=k.split('.');(o[m]=o[m]||{})[a]=true});
+    try{await db.ref('userPermissions/'+uid).set(Object.keys(o).length?o:null);log('Rechte geändert',name);d.close()}catch(x){alert(x.message)}};
+  d.showModal();
+}
+</script>
+</body>
 </html>
