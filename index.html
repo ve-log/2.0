@@ -132,11 +132,13 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 
 /* 1) HIER DEINE FIREBASE-WERTE EINTRAGEN (Projekteinstellungen → Deine Apps → Web-App) */
 const firebaseConfig = {
-  apiKey: "DEIN_API_KEY",
-  authDomain: "DEIN_PROJEKT.firebaseapp.com",
-  databaseURL: "https://DEIN_PROJEKT-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "DEIN_PROJEKT",
-  appId: "DEINE_APP_ID"
+  apiKey: "AIzaSyCLoDbyzzUJJ7xR1JPP0OZAX_ff-tLf9_M",
+  authDomain: "baumaschinenvermietung-fcd94.firebaseapp.com",
+  databaseURL: "https://baumaschinenvermietung-fcd94-default-rtdb.firebaseio.com",
+  projectId: "baumaschinenvermietung-fcd94",
+  storageBucket: "baumaschinenvermietung-fcd94.firebasestorage.app",
+  messagingSenderId: "599086455356",
+  appId: "1:599086455356:web:502f784573bcfe9a9e8139"
 };
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.database(), fn = firebase.functions();
