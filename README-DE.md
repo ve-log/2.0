@@ -1,47 +1,104 @@
-# VE-Log Baumaschinenvermietung – Komplettpaket
+# VE-Log Baumaschinenvermietung – GitHub-Uploadpaket
 
-Dieses Paket setzt die im Upload enthaltene React-/Vite-Version wieder in eine vollständige Projektstruktur.
-Es enthält die Frontend-Quelldateien, Firebase-Cloud-Functions, Firestore-/Storage-Regeln,
-die korrigierten Realtime-Database-Regeln und die ursprüngliche ZIP-Datei als Sicherung.
+Dieses Repository ist für die Veröffentlichung der React-/Vite-App unter
+**https://ve-log.github.io/2.0/** vorbereitet.
 
-## Wichtig: Welche Datenbank verwendet die aktuelle React-App?
-Die enthaltene React-App (`src/firebase.ts`, `src/auth.tsx`, `src/pages/Users.tsx`) verwendet
-**Cloud Firestore** für Benutzerprofile und Anwendungsdaten. Die Datei `database.rules.json`
-enthält zusätzlich deine korrigierten **Realtime Database**-Regeln. Diese Regeln greifen nur,
-wenn ein Teil der Anwendung tatsächlich Realtime Database verwendet; sie ersetzen nicht
-die Firestore-Regeln.
+## Ordnerstruktur
 
-## 1. Voraussetzungen
-- Node.js 22 (LTS)
-- Firebase CLI
-- Firebase-Projekt `baumaschinenvermietung-fcd94`
-- Firebase Authentication: E-Mail/Passwort aktivieren
-- Cloud Functions: Blaze-Tarif/Abrechnung aktivieren
-- Firebase Console: Firestore Database und Storage einrichten
+```text
+2.0/
+├── .github/workflows/deploy.yml   # automatischer GitHub-Pages-Deploy
+├── functions/                     # Firebase Cloud Functions
+│   ├── src/index.ts
+│   ├── scripts/create-superadmin.mjs
+│   ├── package.json
+│   └── package-lock.json
+├── public/                        # öffentliche Dateien (Logo usw.)
+├── src/                           # React-Anwendung
+│   ├── main.tsx
+│   ├── App.tsx
+│   ├── pages/
+│   ├── components/
+│   └── ...
+├── index.html
+├── package.json
+├── package-lock.json
+├── vite.config.ts
+├── firebase.json
+└── Firestore-/Storage-/Realtime-Database-Regeln
+```
 
-## 2. Firebase-Konfiguration
-1. Kopiere `.env.example` nach `.env`.
-2. Trage die Web-App-Werte aus Firebase Console → Projekteinstellungen → Deine Apps ein.
-3. Prüfe, dass `VITE_FUNCTIONS_REGION=europe-west3` bleibt.
-4. Prüfe `.firebaserc`, falls du ein anderes Firebase-Projekt verwenden willst.
+## 1. Dateien auf GitHub hochladen
 
-## 3. Installation und lokaler Test (Windows PowerShell)
-Im Projekt-Hauptordner:
+1. ZIP-Datei auf dem PC vollständig entpacken.
+2. Repository **https://github.com/ve-log/2.0** öffnen.
+3. Im geklonten Repository die alten Projektdateien und Ordner entfernen. Den versteckten Ordner **`.git`** unbedingt behalten – er verbindet den Ordner mit deinem GitHub-Repository.
+4. Den kompletten Inhalt dieses entpackten Pakets in den geklonten Repository-Ordner kopieren. Auch den Ordner **`.github`** übernehmen.
+5. Änderungen auf dem Branch **`main`** speichern/committen und zu GitHub pushen.
+
+Am zuverlässigsten geht das mit GitHub Desktop: Repository klonen, den geklonten Projektordner öffnen, alle bisherigen Projektdateien außer **`.git`** entfernen, anschließend den kompletten Inhalt dieses Pakets hineinkopieren und in GitHub Desktop committen und pushen. Dadurch bleiben keine alten, falsch platzierten Dateien zurück.
+
+## 2. GitHub Pages aktivieren
+
+Im Repository auf GitHub:
+
+1. **Settings → Pages** öffnen.
+2. Unter **Build and deployment → Source** die Option **GitHub Actions** auswählen.
+3. Den Branch `main` verwenden.
+
+Bei jedem Push auf `main` startet danach automatisch der Workflow unter `.github/workflows/deploy.yml`.
+
+## 3. Firebase-Werte als GitHub-Secrets hinterlegen
+
+Vor dem erfolgreichen Pages-Build müssen diese sechs Werte in GitHub eingetragen werden:
+
+Repository → **Settings → Secrets and variables → Actions → New repository secret**.
+
+| Secret-Name | Wert aus Firebase Console |
+|---|---|
+| `VITE_FIREBASE_API_KEY` | `apiKey` |
+| `VITE_FIREBASE_AUTH_DOMAIN` | `authDomain` |
+| `VITE_FIREBASE_PROJECT_ID` | `projectId` |
+| `VITE_FIREBASE_STORAGE_BUCKET` | `storageBucket` |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` |
+| `VITE_FIREBASE_APP_ID` | `appId` |
+
+Die Konfiguration muss zur Firebase-Web-App des Projekts `baumaschinenvermietung-fcd94` gehören. Die Functions-Region ist bereits auf `europe-west3` eingestellt.
+
+Der Workflow bricht mit einer verständlichen Fehlermeldung ab, wenn einer dieser Werte fehlt. So wird nicht versehentlich eine nicht konfigurierte Website veröffentlicht.
+
+## 4. Ergebnis prüfen
+
+Nach dem Upload GitHub → **Actions** öffnen. Der Workflow **„VE-Log auf GitHub Pages veröffentlichen“** muss grün abgeschlossen sein.
+
+Danach lautet die Projektadresse:
+
+**https://ve-log.github.io/2.0/**
+
+Die Adresse `https://ve-log.github.io/` ist die separate Hauptseite der Organisation und muss für dieses Repository nicht funktionieren.
+
+## 5. Lokal unter Windows testen (optional)
+
+PowerShell im entpackten Projekt-Hauptordner öffnen:
 
 ```powershell
-npm install
+npm ci
 Copy-Item .env.example .env
+```
+
+Anschließend die sechs Firebase-Werte in `.env` eintragen und starten:
+
+```powershell
 npm run dev
 ```
 
-Vor dem Start müssen die Werte in `.env` eingetragen sein.
+## 6. Firebase Cloud Functions separat bereitstellen
 
-## 4. Cloud Functions installieren und bereitstellen
-In einem zweiten Terminal im Projekt-Hauptordner:
+GitHub Pages veröffentlicht nur die Website. Die Benutzerverwaltung benötigt zusätzlich die Firebase Cloud Functions.
 
 ```powershell
 cd functions
-npm install
+npm ci
 npm run build
 cd ..
 firebase login
@@ -49,55 +106,15 @@ firebase use baumaschinenvermietung-fcd94
 firebase deploy --only functions
 ```
 
-Die Functions exportieren `createUser`, `updateUser`, `setUserActive` und
-`resetUserPassword`. Sie verwenden dieselbe Region `europe-west3`, die das Frontend aufruft.
-Benutzeranlage, Profiländerung, Aktivierung/Sperrung und Passwort-Reset laufen serverseitig.
-Die Funktion `requireAdmin` prüft die tatsächliche Rolle des Aufrufers beim Auth-Dienst.
+Für die Functions muss im Firebase-Projekt die Abrechnung (Blaze) aktiviert sein. Die Functions verwenden `europe-west3`.
 
-## 5. Firestore-/Storage-Regeln und Website deployen
-Zuerst Frontend bauen:
+## 7. Daten und Sicherheit
 
-```powershell
-npm run build
-```
+- Die React-Anwendung verwendet **Cloud Firestore** für Benutzerprofile und Anwendungsdaten.
+- `database.rules.json` enthält zusätzlich die Realtime-Database-Regeln; sie ersetzen nicht `firestore.rules`.
+- Benutzerprofile werden durch die Cloud Functions geschrieben; Client-Schreibzugriff auf `users/{uid}` ist gesperrt.
+- Keine echte `.env`-Datei und keine Passwörter in GitHub hochladen. `.env` ist in `.gitignore` eingetragen.
 
-Dann die gesamte Firebase-Konfiguration deployen:
+## Hinweis zum Teststatus
 
-```powershell
-firebase deploy
-```
-
-Achtung: `firebase deploy` veröffentlicht Website, Functions und die in `firebase.json`
-eingetragenen Regeln. Nur ausführen, wenn die Firestore-, Storage- und RTDB-Regeln geprüft sind.
-Für ausschließlich Functions: `firebase deploy --only functions`.
-
-## 6. Ersten Superadmin anlegen
-Wenn noch kein Superadmin existiert, in PowerShell mit Google Cloud CLI angemeldet sein:
-
-```powershell
-gcloud auth application-default login
-cd functions
-$env:GCLOUD_PROJECT="baumaschinenvermietung-fcd94"
-$env:SUPERADMIN_PASSWORD="HIER_EIN_LANGES_SICHERES_PASSWORT"
-node scripts/create-superadmin.mjs veadmin "VE-Log Superadmin"
-```
-
-Das Passwort wird nur als lokale Umgebungsvariable übergeben. Wähle ein eigenes starkes Passwort.
-Danach App öffnen und mit Benutzername `veadmin` anmelden.
-
-## 7. Benutzerliste / Rollen
-- Superadmin und Admin dürfen Benutzerprofile lesen.
-- Nur Cloud Functions schreiben Benutzerprofile.
-- Admin darf Mitarbeiter/Gäste verwalten, aber keine Admin- oder Superadmin-Konten.
-- Nur Superadmin darf Admin-/Superadmin-Rollen vergeben.
-- Mitarbeiterrechte kommen aus Custom Claims.
-- Benutzerprofile werden in Firestore unter `users/{uid}` gespeichert.
-
-## 8. Realtime Database-Regeln
-`database.rules.json` wurde so angepasst, dass Admin und Superadmin die gesamte
-`/users`-Liste lesen können. Clientseitiges Schreiben in `/users/{uid}` bleibt gesperrt.
-Die aktuelle React-App verwendet jedoch Firestore; die aktive Benutzerliste liest daher
-Firestore und wird durch `firestore.rules` geschützt.
-
-## 9. Originaldateien
-Die ursprüngliche hochgeladene Datei liegt unverändert unter `original-upload/2.0-main-original.zip`.
+Die Ordnerstruktur, Workflow-Datei und Lockdateien sind vorbereitet. Ein vollständiger Build wurde in dieser Umgebung nicht bestätigt. Nach dem Hochladen zeigt GitHub Actions den tatsächlichen Build-Status an. Bei einem Fehler bitte den roten Workflow öffnen und die Fehlermeldung aus dem Schritt „Firebase-Konfiguration prüfen und App bauen“ oder „Abhängigkeiten installieren“ senden.

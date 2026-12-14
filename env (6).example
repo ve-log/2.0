@@ -1,0 +1,3 @@
+# Kopiere diese Datei nach functions/.env und trage DEINE E-Mail ein.
+# Wer sich mit dieser E-Mail registriert, wird automatisch Superadmin.
+SUPERADMIN_EMAIL=deine@mail.de

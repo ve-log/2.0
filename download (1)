@@ -1,3 +1,5 @@
-node_modules/
-functions/.env
-serviceAccountKey.json
+{
+  "projects": {
+    "default": "baumaschinenvermietung-fcd94"
+  }
+}

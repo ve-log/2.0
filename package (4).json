@@ -1,11 +1,13 @@
 {
   "name": "ve-log-functions",
   "private": true,
-  "engines": { "node": "22" },
   "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
   "scripts": {
     "build": "tsc",
-    "create-superadmin": "node scripts/create-superadmin.mjs"
+    "deploy": "npm run build && firebase deploy --only functions"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2",
