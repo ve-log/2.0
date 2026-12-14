@@ -23,8 +23,3 @@
 
 ## Rollen
 superadmin, admin, employee (Mitarbeiter, Rechte unter userPermissions), guest.
-
-## Benutzerverwaltung ohne Cloud Functions (lokales Admin-Tool)
-1. gcloud auth application-default login   (einmalig, Google-Konto des Projekts)
-2. Im Ordner admin-tool: start.bat doppelklicken (installiert beim ersten Mal die Pakete)
-3. Browser: http://localhost:3000, dort Benutzer freischalten, Rollen, Rechte, Sperren, Löschen, Passwort-Link
