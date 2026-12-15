@@ -46,6 +46,25 @@ export interface Machine {
   createdAt?: Timestamp | null
 }
 
+export type RentalStatus = 'active' | 'returned'
+
+export interface Rental {
+  id: string
+  machineId: string
+  machineName: string
+  inventoryNumber: string
+  customerName: string
+  customerPhone?: string
+  startDate: string        // YYYY-MM-DD
+  plannedEnd?: string      // YYYY-MM-DD
+  note?: string
+  status: RentalStatus
+  createdAt?: Timestamp | null
+  createdBy: string
+  createdByName?: string
+  returnedAt?: Timestamp | null
+}
+
 export interface AuditLog {
   id: string
   action: string

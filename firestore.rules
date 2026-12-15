@@ -50,7 +50,8 @@ service cloud.firestore {
 
     // ---------- Maschinen ----------
     match /machines/{machineId} {
-      allow read: if can('machines.view');
+      // Wer vermieten/zurücknehmen darf, muss die Maschinenliste für die Auswahl lesen können.
+      allow read: if can('machines.view') || can('rentals.issue') || can('rentals.return');
 
       allow create: if can('machines.create')
         && validMachine(request.resource.data)
@@ -66,6 +67,11 @@ service cloud.firestore {
           || (can('machines.archive')
               && request.resource.data.diff(resource.data).affectedKeys()
                    .hasOnly(['status', 'updatedAt', 'updatedBy']))
+          // Vermietung: nur Status verfügbar -> vermietet (Ausgabe) bzw. vermietet -> verfügbar (Rücknahme)
+          || (request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'updatedAt', 'updatedBy'])
+              && ((can('rentals.issue') && resource.data.status == 'available' && request.resource.data.status == 'rented')
+                  || (can('rentals.return') && resource.data.status == 'rented' && request.resource.data.status == 'available')))
         );
 
       // Endgültig löschen nur Admin/Superadmin (sonst archivieren)
@@ -82,10 +88,33 @@ service cloud.firestore {
     }
 
     // ---------- Vermietungen ----------
+    function validRental(d) {
+      return d.keys().hasAll(['machineId', 'machineName', 'inventoryNumber', 'customerName', 'startDate', 'status', 'createdAt', 'createdBy'])
+        && d.keys().hasOnly(['machineId', 'machineName', 'inventoryNumber', 'customerName', 'customerPhone',
+                             'startDate', 'plannedEnd', 'note', 'status', 'createdAt', 'createdBy', 'createdByName'])
+        && str(d, 'machineId', 1, 128)
+        && str(d, 'machineName', 1, 120)
+        && str(d, 'inventoryNumber', 1, 40)
+        && str(d, 'customerName', 1, 120)
+        && optStr(d, 'customerPhone', 40)
+        && str(d, 'startDate', 10, 10)
+        && optStr(d, 'plannedEnd', 10)
+        && optStr(d, 'note', 500)
+        && optStr(d, 'createdByName', 120)
+        && d.status == 'active'
+        && d.createdAt == request.time
+        && d.createdBy == request.auth.uid;
+    }
+
     match /rentals/{rentalId} {
       allow read: if can('rentals.view');
-      allow create: if can('rentals.issue');
-      allow update: if can('rentals.issue') || can('rentals.return');
+      allow create: if can('rentals.issue') && validRental(request.resource.data);
+      // Rücknahme: nur Status/Rücknahmedaten dürfen sich ändern
+      allow update: if can('rentals.issue')
+        || (can('rentals.return')
+            && resource.data.status == 'active'
+            && request.resource.data.status == 'returned'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'returnedAt', 'returnedBy']));
       allow delete: if isAdmin();
     }
 

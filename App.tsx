@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard'
 import Machines from './pages/Machines'
 import Users from './pages/Users'
 import Settings from './pages/Settings'
+import Rentals from './pages/Rentals'
 import Placeholder from './pages/Placeholder'
 
 export type Area = 'Übersicht' | 'Maschinen' | 'Vermietungen' | 'Werkstatt' | 'Lagerplatz' | 'Dokumente' | 'Benutzer' | 'Einstellungen'
@@ -71,9 +72,10 @@ function Shell({ session }: { session: Session }) {
         <div className="content">
           {active === 'Übersicht' && <Dashboard session={session} go={go} />}
           {active === 'Maschinen' && <Machines session={session} />}
+          {active === 'Vermietungen' && <Rentals session={session} />}
           {active === 'Benutzer' && <Users session={session} />}
           {active === 'Einstellungen' && <Settings session={session} />}
-          {(active === 'Vermietungen' || active === 'Werkstatt' || active === 'Lagerplatz' || active === 'Dokumente') && <Placeholder area={active} />}
+          {(active === 'Werkstatt' || active === 'Lagerplatz' || active === 'Dokumente') && <Placeholder area={active} />}
         </div>
       </main>
     </div>
