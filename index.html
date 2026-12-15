@@ -310,7 +310,9 @@ async function dashboard(){
 
 /* ---------- Generische Listen (Maschinen, Vermietungen, Werkstatt, Lager, Dokumente) ---------- */
 async function list(k){
-  const m=MODS[k],el=$('#main'),data=await val(m.path);
+  const m=MODS[k],el=$('#main');
+  if(k==='werkstatt'&&canW(m)){const ms=await val('machines');if(ms)for(const [mid,mm] of Object.entries(ms))await ensureOrder(mid,mm)}   // bereits auf "Werkstatt" stehende Maschinen nachtragen
+  const data=await val(m.path);
   if(data===null){el.innerHTML=head(m.t,m.s)+'<div class="msg err">Kein Zugriff auf diese Daten.</div>';return}
   if(m.f.some(f=>f[2]==='machine'))cache.machines=await val('machines');
   const W=canW(m), cols=m.cols?m.cols.map(c=>m.f.find(f=>f[0]===c)):m.f.filter(f=>f[2]!=='area');
@@ -339,14 +341,24 @@ function form(k,id,rec){
     return `<label>${f[1]}<input name="${n}" type="${f[2]==='machine'?'text':f[2]||'text'}" value="${esc(v)}" ${n==='name'||n==='title'?'required':''}></label>`}).join('')+
     `<div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Speichern</button></div></form>`;
   $('#dx').onclick=()=>d.close();
-  $('#df').onsubmit=async e=>{e.preventDefault();const o={};
+  $('#df').onsubmit=async e=>{e.preventDefault();const o={};let nid=null;
     new FormData(e.target).forEach((v,n)=>{const f=m.f.find(x=>x[0]===n);o[n]=f[2]==='number'?Number(v):v});
     try{
       if(id)await db.ref(m.path+'/'+id).update(o);
-      else{o.createdAt=firebase.database.ServerValue.TIMESTAMP;o.createdBy=me.uid;await db.ref(m.path).push().set(o)}
-      await sync(k,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();list(k);
+      else{o.createdAt=firebase.database.ServerValue.TIMESTAMP;o.createdBy=me.uid;const nr=db.ref(m.path).push();await nr.set(o);nid=nr.key}
+      await sync(k,o);if(k==='maschinen')await ensureOrder(id||nid,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();list(k);
     }catch(x){alert('Speichern nicht möglich: '+x.message)}};
   d.showModal();
+}
+/* Maschine steht auf "Werkstatt" -> es muss einen offenen Werkstattauftrag geben (sonst taucht sie unter Werkstatt nicht auf). */
+async function ensureOrder(mid,mach){
+  try{
+    if(!mid||!mach||mach.status!=='Werkstatt')return false;
+    const w=await val('workshop');if(w===null)return false;   // kein Leserecht -> nichts doppelt anlegen
+    if(Object.values(w).some(x=>x.machine===mid&&x.status!=='erledigt'))return false;
+    await db.ref('workshop').push().set({machine:mid,title:String(mach.notes||'').trim().slice(0,120)||'Werkstattauftrag',kind:'Reparatur',status:'offen',due:'',auto:true,createdAt:firebase.database.ServerValue.TIMESTAMP,createdBy:me.uid});
+    log('Werkstattauftrag angelegt',mach.name||'');return true;
+  }catch(e){return false}
 }
 async function sync(k,o){   // Maschinenstatus nachführen (klappt nur mit Schreibrecht auf machines)
   try{if(!cache.machines||!cache.machines[o.machine])return;
