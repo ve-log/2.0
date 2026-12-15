@@ -7,7 +7,10 @@
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || (auth.uid === $uid && !data.exists() && newData.child('role').val() === 'pending'))",
-        ".validate": "newData.hasChildren(['email','role'])"
+        ".validate": "newData.hasChildren(['email','role'])",
+        "username": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9][a-z0-9._-]{2,31}$/)"
+        }
       }
     },
     "userPermissions": {

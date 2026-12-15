@@ -1,9 +1,3 @@
-Zielpfade (im Projekt ersetzen bzw. neu anlegen):
-  src/pages/Rentals.tsx     NEU   (Vermietungen)
-  src/pages/Settings.tsx    NEU   (Einstellungen)
-  src/pages/Dashboard.tsx   ersetzen
-  src/App.tsx               ersetzen
-  src/permissions.ts        ersetzen
-  src/types.ts              ersetzen
-  src/styles.css            ersetzen (am Ende kamen Klassen .pick-list/.pick-item/.tabs/.tab dazu)
-  firestore.rules           ersetzen  ->  danach: firebase deploy --only firestore:rules
+Betrifft die ALTE App (index.html mit Realtime Database):
+  index.html            ersetzen (public/index.html bzw. dort, wo die Datei liegt)
+  database.rules.json   ersetzen -> firebase deploy --only database
