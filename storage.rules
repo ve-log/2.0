@@ -1,40 +1,14 @@
 rules_version = '2';
-
-// VE-Log 2.0 – Storage-Regeln
-// Pfad: machines/{machineId}/{Ordner}/.../{Datei}
 service firebase.storage {
   match /b/{bucket}/o {
 
-    function signedIn() { return request.auth != null; }
-    function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
-    function isAdmin() { return role() in ['admin', 'superadmin']; }
-    function can(permission) {
-      return isAdmin()
-        || (role() == 'employee' && permission in request.auth.token.get('permissions', []));
-    }
-
-    // max. 50 MB, nur Bilder, PDF, Office-Dokumente, Text
-    function validUpload() {
-      return request.resource.size < 50 * 1024 * 1024
-        && request.resource.contentType.matches(
-          'image/.*|application/pdf|text/plain|text/csv|application/msword|application/vnd\\.openxmlformats-officedocument\\..*|application/vnd\\.ms-excel');
-    }
-
-    match /machines/{machineId}/{allPaths=**} {
-      allow read: if can('documents.view');
-      allow create, update: if can('documents.upload') && validUpload();
-      allow delete: if can('documents.delete');
-    }
-
-    // Foto-Upload per QR-Code (ohne Login). Der Token im Pfad ist das Geheimnis (nicht erratbar).
-    // Öffentlich nur ANLEGEN von Bildern <= 15 MB – kein Lesen, Auflisten, Überschreiben oder Löschen.
-    // Ansehen: angemeldete Mitarbeiter mit Vermietungs-/Dokumentenrecht.
+    // Foto-Upload per QR-Code (ohne Login). Der Token im Pfad ist das Geheimnis.
+    // Öffentlich nur ANLEGEN von Bildern bis 15 MB. Ansehen nur für angemeldete Benutzer.
     match /rentalPhotos/{token}/{file} {
       allow create: if token.size() >= 20 && token.size() <= 64
         && request.resource.size < 15 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
-      allow read: if can('rentals.view') || can('documents.view');
-      allow delete: if can('documents.delete') || isAdmin();
+      allow read: if request.auth != null;
     }
 
     match /{allPaths=**} {

@@ -134,6 +134,8 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
 
 /* 1) HIER DEINE FIREBASE-WERTE EINTRAGEN (Projekteinstellungen → Deine Apps → Web-App) */
@@ -184,9 +186,120 @@ const can=(m,a)=>priv()||!!(me.perms[m]&&me.perms[m][a]);
 const head=(t,s,x='')=>`<div class="top"><div><h2>${t}</h2><p>${s}</p></div>${x}</div>`;
 const fmt=t=>t?new Date(t).toLocaleString('de-DE'):'';
 const BADGE={'verfügbar':'b-ok','erledigt':'b-ok','zurückgegeben':'b-ok','aktiv':'b-info','vermietet':'b-info','in Arbeit':'b-info','offen':'b-warn','Werkstatt':'b-warn','defekt':'b-bad'};
+/*PDF-START*/
+/* ---------- Übergabe-Protokoll (PDF) + QR-Code + Foto-Upload ---------- */
+const COMPANY={name:'VE-Log GmbH',lines:['Baumaschinenvermietung','Sperberweg 15','91056 Erlangen']};   // ← Firmendaten im PDF-Kopf
+const IO=['i.O.','Mangel','N/A'],YN=['Ja','Nein'],ACC=['Vorhanden','Fehlt','N/A'];
+const GROUPS=[
+ ['Flüssigkeiten & Funktionskontrolle',[['c_hydraulikoel','Hydrauliköl',IO],['c_motoroel','Motoröl',IO],['c_kuehlwasser','Kühlwasser',IO],['c_motor','Motor',IO],['c_tankanzeige','Tankanzeige',IO],['c_elektrik','Elektrik allgemein',IO],['c_beleuchtung','Elektrik Beleuchtung (StVZO)',IO],['c_hydraulik','Hydraulik Funktionsprüfung',IO]]],
+ ['Allgemeinzustand',[['c_gereinigt','Gerät gereinigt',YN],['c_luftfilter','Luftfilter',IO],['c_kabinenfilter','Kabinenfilter',IO],['c_leckagen','Leckagen',IO],['c_abschmierung','Abschmierung',IO],['c_qraufkleber','QR-Code Aufkleber i.O.?',YN]]],
+ ['Zubehör / Dokumente',[['a_fettpresse','Fettpresse',ACC],['a_werkzeug','Werkzeug',ACC],['a_bedienungsanleitung','Bedienungsanleitung',ACC],['a_konformitaet','Konformitätserklärung',ACC],['a_tanksieb','Tanksieb',ACC],['a_zuendschluessel','Zündschlüssel',ACC],['a_vorhaengeschloesser','Vorhängeschlösser',ACC]]]
+];
+const PROTO_F=[
+ ['contractNo','Mietvertrag-Nr. (leer = automatisch)'],['orderRef','Bestellreferenz'],['customerNo','Kundennummer'],['contact','Ansprechpartner Kunde'],['phone','Telefon Kunde'],
+ ['address','Kundenadresse','area'],['site','Baustelle (Adresse)','area'],
+ ['opHours','Betriebsstunden'],['serviceAt','Wartung fällig bei Std'],['fuelFull','Kraftstofftank voll?','select',YN],
+ ...GROUPS.flatMap(g=>g[1].map(i=>[i[0],g[0].split(' ')[0]+': '+i[1],'select',i[2]])),
+ ['preDamages','Vorschäden (Beschreibung – Fotos später über den QR-Code)','area'],['note','Notiz','area']
+];
+const newTok=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789';return Array.from(crypto.getRandomValues(new Uint32Array(28)),b=>c[b%c.length]).join('')};
+const TOK_RE=/^[a-z0-9]{20,64}$/;
+const upUrl=t=>location.origin+location.pathname+'?up='+t;
+const deDate=s=>s?String(s).split('-').reverse().join('.'):'';
+function qrPdf(doc,text,x,y,size){
+  const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),cs=size/n;
+  doc.setFillColor(255,255,255);doc.rect(x-2,y-2,size+4,size+4,'F');doc.setFillColor(0,0,0);
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x+c*cs,y+r*cs,cs+0.03,cs+0.03,'F');
+}
+async function logoData(){try{const b=await (await fetch('logo.png')).blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=()=>res(null);f.readAsDataURL(b)})}catch(e){return null}}
+async function rentalPdf(id,r){
+  if(!r.uploadToken){r.uploadToken=newTok();await db.ref('rentals/'+id+'/uploadToken').set(r.uploadToken)}
+  const link=upUrl(r.uploadToken),logo=await logoData();
+  const mach=(cache.machines&&cache.machines[r.machine])||{};
+  const no=(r.contractNo||'').trim()||String(id).slice(-8).toUpperCase();
+  const when=new Date(r.createdAt||Date.now()).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'medium'});
+  const by=r.createdByName||(me&&me.name)||'';
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,M=15,R=W-M,BOT=280;let y=0;
+  const header=()=>{
+    if(logo)doc.addImage(logo,'PNG',M,8,33,13.8);else{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(123,46,45);doc.text(COMPANY.name,M,16)}
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(60);doc.text([COMPANY.name,...COMPANY.lines],R,10,{align:'right'});
+    doc.setDrawColor(123,46,45);doc.setLineWidth(0.6);doc.line(M,25,R,25);doc.setTextColor(0);y=33};
+  const newPage=()=>{doc.addPage();header()},ensure=h=>{if(y+h>BOT)newPage()};
+  const section=t=>{ensure(14);doc.setFillColor(233,234,236);doc.rect(M,y,R-M,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(0);doc.text(t,M+2,y+4.3);y+=9};
+  const row=(l,v)=>{ensure(5.5);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(40);doc.text(l,M+4,y);doc.setTextColor(0);doc.text(String(v||'–'),R-2,y,{align:'right'});doc.setDrawColor(235);doc.setLineWidth(0.1);doc.line(M+4,y+1.6,R-2,y+1.6);y+=5.5};
+  const kv=(l,a)=>{const b=a.filter(Boolean);ensure(5*Math.max(b.length,1)+2);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);doc.text(l,M,y);doc.setTextColor(0);b.forEach((t,i)=>doc.text(String(t),M+42,y+i*4.6));y+=Math.max(b.length,1)*4.6+2};
+  const para=(t,s=8.5)=>{doc.setFont('helvetica','normal');doc.setFontSize(s);doc.setTextColor(40);const L=doc.splitTextToSize(t,R-M);ensure(L.length*4+3);doc.text(L,M,y);y+=L.length*4+3};
+  header();
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(0);doc.text('Lieferschein / Übergabe-Protokoll zu Mietvertrag '+no,M,y);y+=9;
+  kv('Kunde',[r.customerNo,r.customer,r.contact?'Herr/Frau '+r.contact:'',...String(r.address||'').split('\n'),r.phone?'Tel. '+r.phone:'']);
+  kv('Baustelle',String(r.site||'').split('\n'));
+  kv('Bestellreferenz',[r.orderRef]);kv('Ansprechpartner',[by]);
+  kv('Mietzeitraum',[deDate(r.from)+(r.to?' – '+deDate(r.to)+' (geplant)':'')]);y+=2;
+  kv('Gerätebezeichnung',[mn(r.machine)]);kv('Gerätenummer',[r.machine]);kv('Seriennummer',[mach.serial]);kv('Übergabe',[by,when]);y+=2;
+  section('Betriebsstände und Servicetermine');row('Betriebsstunden',r.opHours);row('Wartung / Inspektion fällig bei Std',r.serviceAt);row('Kraftstofftank voll?',r.fuelFull);y+=2;
+  for(const g of GROUPS){section(g[0]);for(const i of g[1])row(i[1],r[i[0]]);y+=2}
+  section('Vorschäden');para(String(r.preDamages||'').trim()||'Keine Vorschäden dokumentiert.',9);
+  if(String(r.note||'').trim()){section('Notiz');para(String(r.note).trim(),9)}
+  ensure(62);
+  para('Die Fotodokumentation (Vorschäden, Zustand bei Übergabe/Rücknahme) wird über den folgenden QR-Code erfasst – einfach mit dem Handy scannen und Fotos zu dieser Maschine hochladen.',9);
+  const qs=38;doc.setDrawColor(200);doc.setLineWidth(0.2);doc.rect(M,y,R-M,qs+14);
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(0);doc.text('Mit diesem QR-Code gelangen Sie zur Fotodokumentation',W/2,y+5.5,{align:'center'});
+  qrPdf(doc,link,(W-qs)/2,y+8,qs);y+=qs+18;
+  para('Der Mieter verpflichtet sich, den Vermieter über notwendige Inspektionsarbeiten zu informieren.');
+  para('Der Abholer bestätigt die Übernahme der Mietsachen im dokumentierten Zustand. Der Empfänger/Mieter bestätigt den Erhalt der Mietsachen im dokumentierten Zustand mit Bedienungsanleitung und Einweisung.');
+  para('Der Abholer/Mieter der Mietsachen wurde auf den Mietsachen mit der Bedienung, Wartung und der Sicherheit vertraut gemacht.');
+  para('Ergänzend gelten die Allgemeinen Mietbedingungen der '+COMPANY.name+'.');
+  newPage();doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(0);doc.text('Unterschriften zu Mietvertrag '+no,M,y);y+=10;
+  const cw=(R-M-8)/3;['Abholung','Empfänger Baustelle','Eingewiesene Person auf Baustelle'].forEach((c,i)=>{const x=M+i*(cw+4);
+    doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(0);doc.text(c,x,y);doc.setDrawColor(150);doc.setLineWidth(0.3);doc.rect(x,y+3,cw,38);
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(90);doc.text('Name / Firma / Unterschrift',x,y+45)});
+  y+=56;doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(0);doc.text('Kennzeichen (Abholfahrzeug): ______________________',M,y);doc.text('Datum: '+when,M+100,y);
+  const n=doc.getNumberOfPages();for(let p=1;p<=n;p++){doc.setPage(p);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120);doc.text('Seite '+p+'/'+n,W/2,290,{align:'center'})}
+  return doc;
+}
+async function rentalPdfDownload(id,r){
+  try{const doc=await rentalPdf(id,r);doc.save('Uebergabe-Protokoll '+((r.contractNo||'').trim()||String(id).slice(-8).toUpperCase())+'.pdf');return true}
+  catch(x){alert('PDF konnte nicht erstellt werden: '+x.message);return false}
+}
+async function photos(r){
+  const d=$('#dlg');d.innerHTML='<form id="df"><h3>Fotos – '+esc(mn(r.machine))+'</h3><div id="pg"><p class="demo">Lade …</p></div><div class="tools"><button type="button" class="btn ghost" id="dx">Schließen</button></div></form>';
+  $('#dx').onclick=()=>d.close();d.showModal();
+  try{
+    if(!r.uploadToken){$('#pg').innerHTML='<p class="demo">Noch keine Fotos hochgeladen.</p>';return}
+    const res=await firebase.storage().ref('rentalPhotos/'+r.uploadToken).listAll();
+    const urls=await Promise.all(res.items.sort((a,b)=>a.name.localeCompare(b.name)).map(i=>i.getDownloadURL()));
+    $('#pg').innerHTML=urls.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">'+urls.map(u=>'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>').join('')+'</div>':'<p class="demo">Noch keine Fotos hochgeladen.</p>';
+  }catch(x){$('#pg').innerHTML='<div class="msg err">Fotos konnten nicht geladen werden: '+esc(x.message)+'</div>'}
+}
+/* Öffentliche Upload-Seite (QR-Code): ?up=<token> – ohne Anmeldung */
+function uploadPage(tok){
+  ['auth','app','pending'].forEach(x=>{const e=document.getElementById(x);if(e)e.classList.add('hide')});
+  const w=document.createElement('div');
+  w.innerHTML='<style>.upw{min-height:100vh;display:grid;place-items:center;padding:20px;background:#f5f5f6;font-family:system-ui,sans-serif}.upc{width:min(420px,100%);background:#fff;border-radius:14px;padding:26px;display:grid;gap:12px;box-shadow:0 4px 24px #0001}.upc h1{margin:0;font-size:22px}.upc p{margin:0;font-size:14px;color:#555}.upc button{height:54px;font-size:16px;border-radius:10px;border:1px solid #7b2e2d;cursor:pointer}.upc .p{background:#7b2e2d;color:#fff}.upc .s{background:#fff;color:#7b2e2d}.upc .ok{color:#2e7d5b;font-weight:600}.upc .er{color:#b3261e}</style><div class="upw"><div class="upc"><img src="logo.png" alt="" style="height:38px;justify-self:start"><h1>Fotodokumentation</h1><p>Fotos zu dieser Maschine hochladen (Vorschäden, Zustand, Schäden bei Rückgabe).</p><input id="u1" type="file" accept="image/*" capture="environment" hidden><input id="u2" type="file" accept="image/*" multiple hidden><button class="p" id="b1">Foto aufnehmen</button><button class="s" id="b2">Aus Galerie wählen</button><p id="us"></p></div></div>';
+  document.body.appendChild(w);
+  const us=document.getElementById('us');
+  if(!TOK_RE.test(tok)){us.className='er';us.textContent='Link ungültig – bitte den QR-Code erneut scannen.';return}
+  let done=0,total=0;
+  const shrink=async f=>{try{const bm=await createImageBitmap(f),s=Math.min(1,2200/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',0.85))}catch(e){return f}};
+  const send=async files=>{
+    const L=Array.from(files||[]).filter(f=>f.type.startsWith('image/'));if(!L.length)return;
+    total+=L.length;us.className='';us.textContent='Lädt hoch … '+done+'/'+total;
+    let bad=false;
+    for(const f of L){try{const b=await shrink(f),n=Date.now()+'-'+Math.random().toString(16).slice(2,8);
+      await firebase.storage().ref('rentalPhotos/'+tok+'/'+n+'.jpg').put(b,{contentType:'image/jpeg'});done++;us.textContent='Lädt hoch … '+done+'/'+total}catch(e){bad=true}}
+    if(bad){us.className='er';us.textContent='Ein Foto konnte nicht hochgeladen werden. Bitte Verbindung prüfen und erneut versuchen.'}
+    else{us.className='ok';us.textContent='✓ '+done+' Foto'+(done===1?'':'s')+' hochgeladen. Weitere können jederzeit folgen.'}
+    document.getElementById('u1').value='';document.getElementById('u2').value='';
+  };
+  document.getElementById('b1').onclick=()=>document.getElementById('u1').click();
+  document.getElementById('b2').onclick=()=>document.getElementById('u2').click();
+  document.getElementById('u1').onchange=e=>send(e.target.files);document.getElementById('u2').onchange=e=>send(e.target.files);
+}
+/*PDF-END*/
 const MODS={
  maschinen:{p:'machines',path:'machines',t:'Maschinen',s:'Maschinen verwalten und überwachen',w:null,cols:['name','type','serial','loc','status'],f:[['name','Bezeichnung'],['type','Typ / Kategorie'],['maker','Hersteller'],['model','Modell'],['year','Baujahr','number'],['serial','Seriennummer'],['hours','Betriebsstunden','number'],['loc','Standort'],['nextCheck','Nächste Prüfung (UVV/TÜV)','date'],['rate','Mietpreis pro Tag (€)','number'],['status','Status','select',['verfügbar','vermietet','Werkstatt','defekt']],['notes','Notizen','area']]},
- vermietungen:{p:'rentals',path:'rentals',t:'Vermietungen',s:'Buchungen und Rückgaben',w:['create','edit'],ret:1,f:[['machine','Maschine','machine'],['customer','Kunde'],['from','Von','date'],['to','Bis','date'],['status','Status','select',['aktiv','zurückgegeben']]]},
+ vermietungen:{p:'rentals',path:'rentals',t:'Vermietungen',s:'Buchungen und Rückgaben',w:['create','edit'],ret:1,cols:['machine','customer','from','to','status'],f:[['machine','Maschine','machine'],['customer','Kunde'],['from','Von','date'],['to','Bis','date'],['status','Status','select',['aktiv','zurückgegeben']],...PROTO_F]},
  werkstatt:{p:'workshop',path:'workshop',t:'Werkstatt',s:'Reparaturen und Wartungen',w:['edit'],f:[['machine','Maschine','machine'],['title','Auftrag'],['kind','Art','select',['Reparatur','Wartung']],['status','Status','select',['offen','in Arbeit','erledigt']],['due','Fällig am','date']]},
  lager:{p:'warehouse',path:'warehouse',t:'Lager',s:'Ersatzteile und Bestände',w:['edit'],f:[['name','Teil'],['sku','Artikelnr.'],['qty','Bestand','number'],['min','Mindestbestand','number'],['loc','Lagerort']]},
  dokumente:{p:'documents',path:'machineFiles',t:'Dokumente',s:'Maschinenunterlagen und Dateien',w:['upload'],f:[['title','Titel'],['machine','Maschine','machine'],['cat','Kategorie','select',['Handbuch','Prüfbericht','Rechnung','Sonstiges']],['url','Link zur Datei','url']]}
@@ -259,7 +372,7 @@ async function enter(u){
     if(!me.username)setTimeout(askUsername,400);
   }catch(x){show('auth');msg(errText(x))}
 }
-auth.onAuthStateChanged(u=>{if(!registering)return enter(u)});
+{const UP=new URLSearchParams(location.search).get('up');if(UP)uploadPage(UP);else auth.onAuthStateChanged(u=>{if(!registering)return enter(u)})}
 
 /* Ältere Konten ohne Benutzernamen: einmalig einen festlegen. */
 function askUsername(){const d=$('#dlg');
@@ -319,7 +432,7 @@ async function list(k){
   const cell=(f,v,r)=>f[2]==='machine'?esc(mn(v)):f[2]==='url'?(v?`<a href="${esc(v)}" target="_blank" rel="noopener">Öffnen</a>`:''):f[0]==='status'?`<span class="badge ${BADGE[v]||''}">${esc(v)}</span>`:(f[0]==='qty'&&Number(r.qty)<=Number(r.min))?`<span class="badge b-bad">${esc(v)}</span>`:esc(v);
   el.innerHTML=head(m.t,m.s,(k==='maschinen'?'<button class="btn ghost" id="pall">Alle QR-Etiketten drucken</button> ':'')+(W?'<button class="btn sig" id="add">Neu anlegen</button>':''))+
   `<div class="panel"><input id="q" placeholder="Suchen …" style="max-width:280px;margin-bottom:12px" aria-label="Suchen"><div class="tw"><table><thead><tr>${cols.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>
-  ${Object.entries(data).map(([id,r])=>`<tr data-id="${id}">${cols.map(f=>`<td>${cell(f,r[f[0]]??'',r)}</td>`).join('')}<td style="white-space:nowrap">${k==='maschinen'?'<button class="btn sm sig" data-a="det">Details / QR</button> ':''}${W?`${m.ret&&r.status==='aktiv'?'<button class="btn sm sig" data-a="ret">Rückgabe</button> ':''}<button class="btn sm ghost" data-a="edit">Bearbeiten</button> <button class="btn sm ghost" data-a="del">Löschen</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}"><div class="empty">Noch keine Einträge.</div></td></tr>`}
+  ${Object.entries(data).map(([id,r])=>`<tr data-id="${id}">${cols.map(f=>`<td>${cell(f,r[f[0]]??'',r)}</td>`).join('')}<td style="white-space:nowrap">${k==='maschinen'?'<button class="btn sm sig" data-a="det">Details / QR</button> ':''}${k==='vermietungen'?'<button class="btn sm sig" data-a="pdf">Protokoll (PDF)</button> <button class="btn sm ghost" data-a="ph">Fotos</button> ':''}${W?`${m.ret&&r.status==='aktiv'?'<button class="btn sm sig" data-a="ret">Rückgabe</button> ':''}<button class="btn sm ghost" data-a="edit">Bearbeiten</button> <button class="btn sm ghost" data-a="del">Löschen</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}"><div class="empty">Noch keine Einträge.</div></td></tr>`}
   </tbody></table></div></div>`;
   $('#q').oninput=e=>el.querySelectorAll('tbody tr').forEach(t=>t.classList.toggle('hide',!t.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
   if(W)$('#add').onclick=()=>form(k,null,{});
@@ -327,6 +440,8 @@ async function list(k){
   el.querySelectorAll('tr[data-id]').forEach(tr=>tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
     const id=tr.dataset.id,r=data[id],a=b.dataset.a;
     if(a==='det')return detail(id);
+    if(a==='pdf')return rentalPdfDownload(id,r);
+    if(a==='ph')return photos(r);
     if(a==='edit')form(k,id,r);
     if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{await db.ref(m.path+'/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
     if(a==='ret'){try{await db.ref(m.path+'/'+id).update({status:'zurückgegeben',returnedAt:firebase.database.ServerValue.TIMESTAMP});await sync(k,{...r,status:'zurückgegeben'});log('Rückgabe',mn(r.machine)+' von '+r.customer);list(k)}catch(x){alert('Nicht möglich: '+x.message)}}
@@ -345,8 +460,8 @@ function form(k,id,rec){
     new FormData(e.target).forEach((v,n)=>{const f=m.f.find(x=>x[0]===n);o[n]=f[2]==='number'?Number(v):v});
     try{
       if(id)await db.ref(m.path+'/'+id).update(o);
-      else{o.createdAt=firebase.database.ServerValue.TIMESTAMP;o.createdBy=me.uid;const nr=db.ref(m.path).push();await nr.set(o);nid=nr.key}
-      await sync(k,o);if(k==='maschinen')await ensureOrder(id||nid,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();list(k);
+      else{o.createdAt=firebase.database.ServerValue.TIMESTAMP;o.createdBy=me.uid;if(k==='vermietungen'){o.uploadToken=newTok();o.createdByName=me.name}const nr=db.ref(m.path).push();await nr.set(o);nid=nr.key}
+      await sync(k,o);if(k==='maschinen')await ensureOrder(id||nid,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();if(k==='vermietungen'&&!id){delete o.createdAt;await rentalPdfDownload(nid,o)}list(k);
     }catch(x){alert('Speichern nicht möglich: '+x.message)}};
   d.showModal();
 }
