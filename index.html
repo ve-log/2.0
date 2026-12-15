@@ -92,13 +92,16 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
       <label for="l-user">Benutzername</label><input id="l-user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
       <label for="l-pw">Passwort</label><input id="l-pw" type="password" autocomplete="current-password" required>
       <button class="btn sig full" type="submit">Anmelden</button>
-      <p style="margin:14px 0 0" class="demo">Passwort vergessen? Bitte an einen Administrator wenden.</p>
+      <p style="margin:14px 0 0"><button type="button" class="link" id="forgot">Passwort vergessen?</button></p>
     </form>
     <form id="f-reg" class="hide">
-      <label for="r-name">Name</label><input id="r-name" autocomplete="name" required>
-      <label for="r-user">Benutzername</label><input id="r-user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="32" placeholder="vorname.nachname" required>
-      <p class="demo" style="margin:-6px 0 12px">3–32 Zeichen: a–z, 0–9, Punkt, Unterstrich, Bindestrich.</p>
+      <label for="r-mail">E-Mail</label><input id="r-mail" type="email" autocomplete="email" required>
+      <label for="r-first">Vorname</label><input id="r-first" autocomplete="given-name" required>
+      <label for="r-last">Nachname</label><input id="r-last" autocomplete="family-name" required>
+      <label for="r-user">Benutzername</label><input id="r-user" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="32" placeholder="vorname.nachname" required>
+      <p class="demo" style="margin:-6px 0 12px">Damit meldest du dich an. 3–32 Zeichen: a–z, 0–9, Punkt, Unterstrich, Bindestrich.</p>
       <label for="r-pw">Passwort (mindestens 8 Zeichen)</label><input id="r-pw" type="password" minlength="8" autocomplete="new-password" required>
+      <label for="r-pw2">Passwort wiederholen</label><input id="r-pw2" type="password" minlength="8" autocomplete="new-password" required>
       <button class="btn sig full" type="submit">Konto beantragen</button>
     </form>
     <div id="amsg" role="alert"></div>
@@ -171,10 +174,10 @@ const MENU = [
   ['einstellungen','Einstellungen','System und Unternehmensdaten']
 ];
 /* ===== Rollen: superadmin, admin, employee, guest (Custom Claim "role") ===== */
-let me=null, view='dashboard', cache={}, regName=null, regUser=null;
+let me=null, view='dashboard', cache={}, regProfile=null, registering=false;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const call=(n,d)=>fn.httpsCallable(n)(d).then(r=>r.data);
-const log=(a,d)=>{try{db.ref('auditLogs').push({uid:me.uid,email:me.email,action:a,detail:d||'',ts:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{})}catch(e){}};
+const log=(a,d)=>{try{db.ref('auditLogs').push({uid:me.uid,email:me.email,username:me.username||'',action:a,detail:d||'',ts:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{})}catch(e){}};
 const val=async p=>{try{return (await db.ref(p).get()).val()||{}}catch(e){return null}};
 const priv=()=>me.role==='superadmin'||me.role==='admin';
 const can=(m,a)=>priv()||!!(me.perms[m]&&me.perms[m][a]);
@@ -203,39 +206,71 @@ document.querySelectorAll('input[type=password]').forEach(inp=>{
 });
 
 /* ---------- Anmeldung ---------- */
-/* Anmeldung per Benutzername: Firebase Auth braucht intern eine Adresse, daher name@ve-log.local (es werden keine Mails verschickt). */
-const MAIL_DOMAIN='ve-log.local',UN_RE=/^[a-z0-9][a-z0-9._-]{2,31}$/;
+/* Benutzername -> E-Mail: Die Zuordnung liegt unter usernames/{name}. Firebase-Schlüssel dürfen keinen Punkt enthalten, daher "." -> ",". */
+const UN_RE=/^[a-z0-9][a-z0-9._-]{2,31}$/,UN_MSG='Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.';
 const normUser=v=>String(v||'').trim().toLowerCase();
-const u2e=v=>normUser(v)+'@'+MAIL_DOMAIN;
-const shown=e=>String(e||'').replace(/@ve-log\.local$/i,'');
+const ukey=u=>'usernames/'+u.replace(/\./g,',');
+const mailOf=async u=>(await db.ref(ukey(u)).get()).val();
 function show(id){['auth','pending','app'].forEach(x=>{const e=$('#'+x);e.classList.add('hide');e.style.display=''});const e=$('#'+id);e.classList.remove('hide');if(id==='pending')e.style.display='grid'}
 function msg(t,ok){$('#amsg').innerHTML=t?`<div class="msg ${ok?'okm':'err'}">${t}</div>`:''}
-function errText(e){const m={'auth/invalid-credential':'Benutzername oder Passwort ist falsch.','auth/email-already-in-use':'Dieser Benutzername ist bereits vergeben.','auth/weak-password':'Das Passwort ist zu kurz. Nutze mindestens 8 Zeichen.','auth/invalid-email':'Benutzername oder Passwort ist falsch.','auth/user-disabled':'Dieses Konto ist gesperrt.','auth/too-many-requests':'Zu viele Versuche. Warte kurz und probiere es erneut.','auth/network-request-failed':'Keine Verbindung. Prüfe dein Netzwerk.'};return m[e.code]||('Das hat nicht geklappt: '+e.message)}
+function errText(e){const m={'auth/invalid-credential':'Benutzername oder Passwort ist falsch.','auth/email-already-in-use':'Für diese E-Mail gibt es schon ein Konto.','auth/weak-password':'Das Passwort ist zu kurz. Nutze mindestens 8 Zeichen.','auth/invalid-email':'Die E-Mail-Adresse ist ungültig.','auth/user-disabled':'Dieses Konto ist gesperrt.','auth/too-many-requests':'Zu viele Versuche. Warte kurz und probiere es erneut.','auth/network-request-failed':'Keine Verbindung. Prüfe dein Netzwerk.'};return m[e.code]||('Das hat nicht geklappt: '+e.message)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const reg=b.dataset.tab==='register';document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));$('#f-login').classList.toggle('hide',reg);$('#f-reg').classList.toggle('hide',!reg);msg('')});
-/* Eingabe ohne @ = Benutzername. (Ältere Konten mit echter E-Mail-Adresse können sich übergangsweise weiter mit dieser anmelden.) */
-$('#f-login').onsubmit=async e=>{e.preventDefault();msg('');try{const v=$('#l-user').value.trim();await auth.signInWithEmailAndPassword(v.includes('@')?v:u2e(v),$('#l-pw').value)}catch(x){msg(errText(x))}};
-$('#f-reg').onsubmit=async e=>{e.preventDefault();msg('');try{
-  const un=normUser($('#r-user').value);
-  if(!UN_RE.test(un)){msg('Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.');return}
-  regName=$('#r-name').value.trim();regUser=un;const c=await auth.createUserWithEmailAndPassword(u2e(un),$('#r-pw').value);
-  await c.user.updateProfile({displayName:$('#r-name').value.trim()});
+/* Eingabe = Benutzername. (Ältere Konten ohne Benutzernamen können sich übergangsweise noch mit ihrer E-Mail anmelden und legen danach einen fest.) */
+$('#f-login').onsubmit=async e=>{e.preventDefault();msg('');try{
+  const v=normUser($('#l-user').value);let mail=null;
+  if(v.includes('@'))mail=v;else if(UN_RE.test(v))mail=await mailOf(v);
+  if(!mail){msg('Benutzername oder Passwort ist falsch.');return}
+  await auth.signInWithEmailAndPassword(mail,$('#l-pw').value);
 }catch(x){msg(errText(x))}};
+$('#f-reg').onsubmit=async e=>{e.preventDefault();msg('');
+  const mail=$('#r-mail').value.trim().toLowerCase(),first=$('#r-first').value.trim(),last=$('#r-last').value.trim(),un=normUser($('#r-user').value),pw=$('#r-pw').value;
+  if(!first||!last){msg('Bitte Vor- und Nachnamen eingeben.');return}
+  if(!UN_RE.test(un)){msg(UN_MSG);return}
+  if(pw.length<8){msg('Das Passwort ist zu kurz. Nutze mindestens 8 Zeichen.');return}
+  if(pw!==$('#r-pw2').value){msg('Die beiden Passwörter stimmen nicht überein.');return}
+  registering=true;let c=null;
+  try{
+    if(await mailOf(un)){msg('Dieser Benutzername ist bereits vergeben.');registering=false;return}
+    c=await auth.createUserWithEmailAndPassword(mail,pw);
+    const name=first+' '+last;
+    await c.user.updateProfile({displayName:name});
+    try{await db.ref(ukey(un)).set(mail)}catch(x){ /* Name wurde inzwischen vergeben -> Konto wieder entfernen */
+      await c.user.delete().catch(()=>{});registering=false;msg('Dieser Benutzername ist bereits vergeben.');return}
+    regProfile={name,firstName:first,lastName:last,username:un};
+    registering=false;await enter(c.user);
+  }catch(x){registering=false;msg(errText(x))}
+};
+$('#forgot').onclick=async()=>{const v=normUser($('#l-user').value);if(!v){msg('Gib oben deinen Benutzernamen ein, dann senden wir dir einen Link an deine E-Mail-Adresse.');return}
+  try{const m=v.includes('@')?v:(UN_RE.test(v)?await mailOf(v):null);if(m)await auth.sendPasswordResetEmail(m);msg('Falls es das Konto gibt, haben wir einen Link zum Zurücksetzen an die hinterlegte E-Mail-Adresse gesendet.',true)}catch(x){msg(errText(x))}};
 $('#out1').onclick=$('#out2').onclick=()=>auth.signOut();
 $('#chk').onclick=()=>location.reload();
 
-auth.onAuthStateChanged(async u=>{
+async function enter(u){
   if(!u){me=null;show('auth');return}
   try{
     let p=null;try{p=(await db.ref('users/'+u.uid).get()).val()}catch(e){}
-    if(!p){p={name:regName||u.displayName||shown(u.email),email:u.email,username:regUser||shown(u.email),role:'pending',createdAt:firebase.database.ServerValue.TIMESTAMP};try{await db.ref('users/'+u.uid).set(p)}catch(e){}}
+    if(!p){p={...(regProfile||{name:u.displayName||u.email}),email:u.email,role:'pending',createdAt:firebase.database.ServerValue.TIMESTAMP};try{await db.ref('users/'+u.uid).set(p)}catch(e){}}
     const role=p.role;
-    me={uid:u.uid,name:p.name||u.displayName||shown(u.email),email:u.email,role,perms:{}};
+    me={uid:u.uid,name:p.name||u.displayName||u.email,email:u.email,username:p.username||'',role,perms:{}};
     if(!ROLES[role]){const bl=role==='blocked';$('#pending h2').textContent=bl?'Dein Konto ist gesperrt':'Dein Konto wartet auf Freischaltung';$('#pending p').textContent=bl?'Bitte wende dich an den Administrator.':'Ein Superadmin muss dein Konto prüfen und eine Rolle vergeben. Danach kannst du dich hier wieder anmelden.';show('pending');return}
     me.perms=(await val('userPermissions/'+u.uid))||{};
     $('#who-n').textContent=me.name;$('#who-r').textContent=ROLES[role];
     view='dashboard';const dl=new URLSearchParams(location.search).get('m');if(dl&&can('machines','view'))view='maschinen';buildNav();show('app');(dl&&view==='maschinen')?detail(dl):render();
+    if(!me.username)setTimeout(askUsername,400);
   }catch(x){show('auth');msg(errText(x))}
-});
+}
+auth.onAuthStateChanged(u=>{if(!registering)return enter(u)});
+
+/* Ältere Konten ohne Benutzernamen: einmalig einen festlegen. */
+function askUsername(){const d=$('#dlg');
+  d.innerHTML=`<form id="df"><h3>Benutzernamen festlegen</h3><p class="demo">Ab sofort meldest du dich mit Benutzername und Passwort an.</p><label>Benutzername<input name="un" required minlength="3" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vorname.nachname"></label><div id="dm"></div><div class="tools"><button type="button" class="btn ghost" id="dx">Später</button><button class="btn sig">Speichern</button></div></form>`;
+  $('#dx').onclick=()=>d.close();
+  $('#df').onsubmit=async e=>{e.preventDefault();const un=normUser(new FormData(e.target).get('un')),m=t=>{$('#dm').innerHTML='<div class="msg err">'+t+'</div>'};
+    if(!UN_RE.test(un)){m(UN_MSG);return}
+    try{if(await mailOf(un)){m('Dieser Benutzername ist bereits vergeben.');return}
+      await db.ref(ukey(un)).set(me.email.toLowerCase());await db.ref('users/'+me.uid+'/username').set(un);me.username=un;d.close()}
+    catch(x){m('Nicht möglich: '+esc(x.message))}};
+  d.showModal()}
 function allowed(){
   if(me.role==='guest')return ['dashboard'];
   return MENU.map(m=>m[0]).filter(k=>k==='dashboard'||(k==='benutzer'?priv():MODS[k]?can(MODS[k].p,'view'):can(k==='berichte'?'reports':'settings','view')));
@@ -270,7 +305,7 @@ async function dashboard(){
    <div class="kpi k4"><b>${n(w,x=>x.status!=='erledigt')}</b><span>Offene Werkstattaufträge</span></div>
    <div class="kpi"><b>${n(l,x=>Number(x.qty)<=Number(x.min))}</b><span>Teile unter Mindestbestand</span></div>
    <div class="kpi k3"><b>${n(d)}</b><span>Dokumente</span></div></div>
-  <div class="panel"><h3>Aktivitäten</h3>${act.length?`<ul class="act">${act.map(a=>`<li>${esc(a.action)} ${esc(a.detail)}<time>${esc(shown(a.email))} · ${fmt(a.ts)}</time></li>`).join('')}</ul>`:'<div class="empty">Noch keine Aktivitäten oder kein Zugriff auf das Protokoll.</div>'}</div>`;
+  <div class="panel"><h3>Aktivitäten</h3>${act.length?`<ul class="act">${act.map(a=>`<li>${esc(a.action)} ${esc(a.detail)}<time>${esc(a.username||a.email)} · ${fmt(a.ts)}</time></li>`).join('')}</ul>`:'<div class="empty">Noch keine Aktivitäten oder kein Zugriff auf das Protokoll.</div>'}</div>`;
 }
 
 /* ---------- Generische Listen (Maschinen, Vermietungen, Werkstatt, Lager, Dokumente) ---------- */
@@ -375,7 +410,7 @@ async function settings(){
   let a=[];try{a=Object.values((await db.ref('auditLogs').limitToLast(50).get()).val()||{}).reverse()}catch(e){a=null}
   const F=[['name','Firmenname'],['address','Adresse'],['phone','Telefon'],['email','E-Mail']];
   $('#main').innerHTML=head('Einstellungen','System und Unternehmensdaten')+`<div class="panel" style="margin-bottom:16px"><h3>Unternehmensdaten</h3><form id="sf" style="max-width:480px">${F.map(f=>`<label>${f[1]}<input name="${f[0]}" value="${esc(c[f[0]])}" ${sup?'':'disabled'}></label>`).join('')}${sup?'<button class="btn sig full">Speichern</button>':'<p class="demo">Nur ein Superadmin kann diese Daten ändern.</p>'}<div id="smsg"></div></form></div>
-  <div class="panel"><h3>Audit-Protokoll</h3>${a===null?'<div class="empty">Kein Zugriff auf das Protokoll.</div>':`<div class="tw"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Aktion</th><th>Details</th></tr></thead><tbody>${a.map(x=>`<tr><td>${fmt(x.ts)}</td><td>${esc(shown(x.email))}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')||'<tr><td colspan="4">Noch keine Einträge.</td></tr>'}</tbody></table></div>`}</div>`;
+  <div class="panel"><h3>Audit-Protokoll</h3>${a===null?'<div class="empty">Kein Zugriff auf das Protokoll.</div>':`<div class="tw"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Aktion</th><th>Details</th></tr></thead><tbody>${a.map(x=>`<tr><td>${fmt(x.ts)}</td><td>${esc(x.username||x.email)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')||'<tr><td colspan="4">Noch keine Einträge.</td></tr>'}</tbody></table></div>`}</div>`;
   if(sup)$('#sf').onsubmit=async e=>{e.preventDefault();const o={};new FormData(e.target).forEach((v,n)=>o[n]=v);
     try{await db.ref('settings/company').set(o);log('Unternehmensdaten gespeichert');$('#smsg').innerHTML='<div class="msg okm">Gespeichert.</div>'}catch(x){$('#smsg').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}};
 }
@@ -386,34 +421,36 @@ async function users(){
   let L;try{L=(await db.ref('users').get()).val()||{}}catch(x){el.innerHTML=head('Benutzer','Konten, Rollen und Rechte')+`<div class="msg err">Keine Berechtigung: ${esc(x.message)}</div>`;return}
   const E=Object.entries(L).sort((a,b)=>(a[1].role==='pending'?0:1)-(b[1].role==='pending'?0:1)||String(a[1].email).localeCompare(String(b[1].email)));
   const S=r=>r==='pending'?['Wartet','b-warn']:r==='blocked'?['Gesperrt','b-bad']:['Aktiv','b-ok'];
-  el.innerHTML=head('Benutzer','Konten, Rollen und Rechte',sup?'<button class="btn sig" id="nu">Neuen Benutzer anlegen</button>':'')+`<div class="panel"><div class="tw"><table><thead><tr><th>Name</th><th>Benutzername</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody>
-  ${E.map(([id,u])=>{const s=S(u.role),own=id===me.uid;return `<tr data-id="${id}"><td>${esc(u.name)}</td><td>${esc(u.username||shown(u.email))}</td>
+  el.innerHTML=head('Benutzer','Konten, Rollen und Rechte',sup?'<button class="btn sig" id="nu">Neuen Benutzer anlegen</button>':'')+`<div class="panel"><div class="tw"><table><thead><tr><th>Name</th><th>Benutzername</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody>
+  ${E.map(([id,u])=>{const s=S(u.role),own=id===me.uid;return `<tr data-id="${id}"><td>${esc(u.name)}</td><td>${esc(u.username||'–')}</td><td>${esc(u.email)}</td>
   <td>${sup&&!own?`<select class="r" aria-label="Rolle">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===(ROLES[u.role]?u.role:'employee')?'selected':''}>${v}</option>`).join('')}</select>`:esc(ROLES[u.role]||'–')}</td>
   <td><span class="badge ${s[1]}">${s[0]}</span></td>
-  <td style="white-space:nowrap">${own?'<span class="demo">Dein Konto</span>':''}${sup&&!own?`<button class="btn sm sig" data-a="ok">${ROLES[u.role]?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button> <button class="btn sm ghost" data-a="mail">Passwort zurücksetzen</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="5">Noch keine Konten.</td></tr>'}
+  <td style="white-space:nowrap">${own?'<span class="demo">Dein Konto</span>':''}${sup&&!own?`<button class="btn sm sig" data-a="ok">${ROLES[u.role]?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button> <button class="btn sm ghost" data-a="mail">Passwort-Mail</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="6">Noch keine Konten.</td></tr>'}
   </tbody></table></div><p class="demo" style="margin-top:12px">Änderungen gelten sofort. Die betroffene Person muss die Seite neu laden.</p></div>`;
   el.querySelectorAll('tr[data-id]').forEach(tr=>{const id=tr.dataset.id,u=L[id];
     tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;
       try{
         if(a==='perm')return perms(id,u.name);
-        if(a==='mail'){if(/@ve-log\.local$/i.test(u.email||'')){alert('Für Konten mit Benutzername wird keine E-Mail verschickt. Das Passwort setzt du über das Admin-Tool (start.bat → Passwort-Link) oder in der Firebase Console zurück.');return}await auth.sendPasswordResetEmail(u.email);alert('Der Link zum Zurücksetzen wurde an '+u.email+' gesendet.');return}
+        if(a==='mail'){await auth.sendPasswordResetEmail(u.email);alert('Der Link zum Zurücksetzen wurde an '+u.email+' gesendet.');return}
         const role=a==='ok'?tr.querySelector('.r').value:'blocked';
         await db.ref('users/'+id).update({role,status:a==='ok'?'active':'blocked'});
-        log(a==='ok'?'Benutzer freigeschaltet':'Benutzer gesperrt',shown(u.email)+' → '+role);users();
+        log(a==='ok'?'Benutzer freigeschaltet':'Benutzer gesperrt',u.email+' → '+role);users();
       }catch(x){alert('Nicht möglich: '+x.message)}})});
   if(sup)$('#nu').onclick=newUser;
 }
 function newUser(){const d=$('#dlg');
-  d.innerHTML=`<form id="df"><h3>Neuen Benutzer anlegen</h3><label>Name<input name="name" required></label><label>Benutzername<input name="username" required minlength="3" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vorname.nachname"></label><label>Passwort (mindestens 8 Zeichen)<input name="pw" type="text" minlength="8" required></label><label>Rolle<select name="role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='employee'?'selected':''}>${v}</option>`).join('')}</select></label><div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Anlegen</button></div></form>`;
+  d.innerHTML=`<form id="df"><h3>Neuen Benutzer anlegen</h3><label>Vorname<input name="first" required></label><label>Nachname<input name="last" required></label><label>E-Mail<input name="email" type="email" required></label><label>Benutzername<input name="username" required minlength="3" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vorname.nachname"></label><label>Passwort (mindestens 8 Zeichen)<input name="pw" type="text" minlength="8" required></label><label>Rolle<select name="role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='employee'?'selected':''}>${v}</option>`).join('')}</select></label><div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Anlegen</button></div></form>`;
   $('#dx').onclick=()=>d.close();
   $('#df').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));
     try{
-      const un=normUser(o.username);
-      if(!UN_RE.test(un)){alert('Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.');return}
+      const un=normUser(o.username),em=o.email.trim().toLowerCase(),first=o.first.trim(),last=o.last.trim(),name=first+' '+last;
+      if(!UN_RE.test(un)){alert(UN_MSG);return}
+      if(await mailOf(un)){alert('Dieser Benutzername ist bereits vergeben.');return}
       const a2=firebase.apps.find(a=>a.name==='second')||firebase.initializeApp(firebaseConfig,'second');
-      const c=await a2.auth().createUserWithEmailAndPassword(u2e(un),o.pw);
-      await c.user.updateProfile({displayName:o.name});await a2.auth().signOut();
-      await db.ref('users/'+c.user.uid).set({name:o.name,email:u2e(un),username:un,role:o.role,status:'active',createdAt:firebase.database.ServerValue.TIMESTAMP});
+      const c=await a2.auth().createUserWithEmailAndPassword(em,o.pw);
+      await c.user.updateProfile({displayName:name});await a2.auth().signOut();
+      await db.ref('users/'+c.user.uid).set({name,firstName:first,lastName:last,email:em,username:un,role:o.role,status:'active',createdAt:firebase.database.ServerValue.TIMESTAMP});
+      await db.ref(ukey(un)).set(em);
       log('Benutzer angelegt',un);d.close();users();
     }catch(x){alert('Nicht möglich: '+errText(x))}};
   d.showModal()}

@@ -9,6 +9,7 @@
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || (auth.uid === $uid && !data.exists() && newData.child('role').val() === 'pending'))",
         ".validate": "newData.hasChildren(['email','role'])",
         "username": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
           ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9][a-z0-9._-]{2,31}$/)"
         }
       }
@@ -71,6 +72,13 @@
       "$logId": {
         ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('email').val() === auth.token.email && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'employee' || root.child('users').child(auth.uid).child('role').val() === 'guest')",
         ".validate": "newData.hasChildren(['uid','email','action','ts'])"
+      }
+    },
+    "usernames": {
+      "$name": {
+        ".read": true,
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || (!data.exists() && newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()))",
+        ".validate": "newData.isString() && $name.matches(/^[a-z0-9][a-z0-9,_-]{2,31}$/)"
       }
     }
   }

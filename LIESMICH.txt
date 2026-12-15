@@ -1,3 +1,4 @@
 Betrifft die ALTE App (index.html mit Realtime Database):
-  index.html            ersetzen (public/index.html bzw. dort, wo die Datei liegt)
-  database.rules.json   ersetzen -> firebase deploy --only database
+  index.html            ersetzen
+  database.rules.json   ersetzen  ->  firebase deploy --only database
+Die Regeln MUESSEN deployt werden, sonst schlagen Registrierung und Anmeldung per Benutzername fehl.
