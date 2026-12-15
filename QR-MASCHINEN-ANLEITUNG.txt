@@ -1,0 +1,18 @@
+VE-Log – dauerhafter Maschinen-QR-Code
+
+NEU:
+- Jede Maschine erhält in der Maschinenliste einen eigenen QR-Code.
+- Der QR-Code öffnet die Kundenansicht ohne Anmeldung.
+- Kunden sehen nur die reduzierten Felder aus machinePublic und Dokumente mit isPublic=true.
+- Ist ein Mitarbeiter im selben Browser bereits bei VE-Log angemeldet und besitzt machines.view, wird zusätzlich der interne Maschinenstatus geladen. Bearbeitungs- und Vermietungslinks erscheinen nur bei den jeweiligen Rechten.
+- Beim Anlegen oder Speichern einer Maschine wird machinePublic mit den freigegebenen Basisdaten aktualisiert.
+- Beim Dokument-Upload kann „Für Kunden über den Maschinen-QR-Code veröffentlichen“ aktiviert werden.
+
+WICHTIG FÜR BESTEHENDE MASCHINEN:
+1. Nach dem Deployment jede vorhandene Maschine einmal mit Admin-Rechten öffnen und speichern. Dadurch wird der machinePublic-Datensatz erstellt/aktualisiert.
+2. In der Maschinenliste das QR-Symbol öffnen und den QR-Code neu herunterladen/aufkleben.
+3. Nur Dokumente, die beim Upload ausdrücklich als öffentlich markiert wurden, erscheinen in der Kundenansicht.
+4. firestore.rules muss zusammen mit dem Projekt deployed sein.
+
+SICHERHEIT:
+Die Kundenansicht liest NICHT das interne machines-Dokument. Sie liest ausschließlich machinePublic. Interne Daten werden nur nach Firebase-Anmeldung und mit passender Berechtigung geladen. Dokumente werden nur über isPublic=true freigegeben.
