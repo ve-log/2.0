@@ -100,11 +100,11 @@ function UserForm({ session, user, onClose }: { session: Session; user?: UserPro
   async function submit(e: FormEvent) {
     e.preventDefault()
     const uname = normalizeUsername(username)
-    if (!user && !USERNAME_RE.test(uname)) { setErr('Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.'); return }
+    if ((!user || session.role === 'superadmin') && !USERNAME_RE.test(uname)) { setErr('Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.'); return }
     if (!user && password.length < 10) { setErr('Passwort: mindestens 10 Zeichen.'); return }
     setBusy(true); setErr('')
     try {
-      if (user) await callFn('updateUser', { uid: user.uid, displayName, contactEmail, jobTitle, department, role, permissions })
+      if (user) await callFn('updateUser', { uid: user.uid, ...(session.role === 'superadmin' ? { username: uname } : {}), displayName, contactEmail, jobTitle, department, role, permissions })
       else { await callFn('createUser', { username: uname, password, displayName, contactEmail, jobTitle, department, role, permissions }); setCreated(true); return }
       toast('Benutzer gespeichert. Änderungen gelten ab der nächsten Anmeldung.')
       onClose()
@@ -126,7 +126,7 @@ function UserForm({ session, user, onClose }: { session: Session; user?: UserPro
     <Modal title={user ? 'Benutzer bearbeiten' : 'Neuer Benutzer'} onClose={onClose}>
       <form className="form-grid" onSubmit={submit}>
         <Field label="Name *"><input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Vorname Nachname" autoFocus /></Field>
-        <Field label="Benutzername *"><input value={username} onChange={e => setUsername(e.target.value)} disabled={!!user} placeholder="vorname.nachname" autoCapitalize="none" /></Field>
+        <Field label="Benutzername *"><input value={username} onChange={e => setUsername(e.target.value)} disabled={!!user && session.role !== 'superadmin'} placeholder="vorname.nachname" autoCapitalize="none" /></Field>
         <Field label="E-Mail (optional)"><input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="name@firma.de" /></Field>
         <Field label="Funktion *"><input value={jobTitle} onChange={e => setJobTitle(e.target.value)} placeholder="z. B. Werkstattmeister" /></Field>
         <Field label="Abteilung">

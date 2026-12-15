@@ -70,3 +70,90 @@ exports.logAudit = functions.https.onCall(async (data, ctx) => {
   await audit(ctx.auth.token.email, String(data.action || '').slice(0, 80), String(data.detail || '').slice(0, 200), ctx.auth.uid);
   return { ok: true };
 });
+
+// ---------------------------------------------------------------------------
+// Konto ändern: Name, Benutzername, Login-E-Mail (und optional Passwort).
+// Die Zuordnung Benutzername -> E-Mail liegt unter usernames/{name} (Punkt wird zu Komma).
+// ---------------------------------------------------------------------------
+const UN_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const ukey = (u) => u.replace(/\./g, ',');
+
+
+async function applyAccount(actorEmail, uid, data, opts) {
+  const target = await admin.auth().getUser(uid).catch(() => null);
+  if (!target) fail('not-found', 'Benutzer nicht gefunden.');
+  const oldEmail = (target.email || '').toLowerCase();
+  const stored = (await db.ref('users/' + uid).get()).val() || {};
+  const oldUsername = String(stored.username || '');
+
+  const username = String((data && data.username) || '').trim().toLowerCase();
+  const email = String((data && data.email) || '').trim().toLowerCase();
+  const name = opts.allowName ? String((data && data.name) || '').trim() : String(stored.name || target.displayName || '');
+  const password = data && data.password ? String(data.password) : '';
+  if (opts.allowName && (name.length < 2 || name.length > 80)) fail('invalid-argument', 'Bitte einen Namen (2–80 Zeichen) eingeben.');
+  if (!UN_RE.test(username)) fail('invalid-argument', 'Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.');
+  if (email.length > 120 || !MAIL_RE.test(email)) fail('invalid-argument', 'Bitte eine gültige E-Mail-Adresse eingeben.');
+  if (password && (!opts.allowPassword || password.length < 8 || password.length > 128)) fail('invalid-argument', 'Passwort: mindestens 8 Zeichen.');
+
+  // Benutzername darf nicht einem anderen Konto gehören.
+  if (username !== oldUsername) {
+    const owner = (await db.ref('usernames/' + ukey(username)).get()).val();
+    if (owner && String(owner).toLowerCase() !== oldEmail) fail('already-exists', 'Dieser Benutzername ist bereits vergeben.');
+  }
+
+  const update = { email, displayName: name || undefined };
+  if (password) update.password = password;
+  try {
+    await admin.auth().updateUser(uid, update);
+  } catch (e) {
+    if (e.code === 'auth/email-already-exists') fail('already-exists', 'Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet.');
+    if (e.code === 'auth/invalid-email') fail('invalid-argument', 'Die E-Mail-Adresse ist ungültig.');
+    if (e.code === 'auth/invalid-password') fail('invalid-argument', 'Das Passwort ist zu schwach.');
+    fail('internal', 'Konto konnte nicht geändert werden.');
+  }
+
+  const upd = {};
+  upd['users/' + uid + '/name'] = name;
+  upd['users/' + uid + '/email'] = email;
+  upd['users/' + uid + '/username'] = username;
+  if (oldUsername && oldUsername !== username) upd['usernames/' + ukey(oldUsername)] = null;
+  upd['usernames/' + ukey(username)] = email;
+  try {
+    await db.ref().update(upd);
+  } catch (e) {
+    // Auth-Änderung zurückrollen, damit Anmeldung und Zuordnung nicht auseinanderlaufen.
+    await admin.auth().updateUser(uid, { email: oldEmail, displayName: target.displayName || null }).catch(() => undefined);
+    fail('internal', 'Daten konnten nicht gespeichert werden.');
+  }
+
+  const changed = [];
+  if (name !== (stored.name || target.displayName)) changed.push('Name');
+  if (username !== oldUsername) changed.push('Benutzername „' + oldUsername + '“ → „' + username + '“');
+  if (email !== oldEmail) changed.push('E-Mail');
+  if (password) changed.push('Passwort');
+  await audit(actorEmail, uid === (opts.actorUid || '') ? 'Eigenes Konto geändert' : 'Konto geändert: ' + (oldEmail || uid), changed.join(', ') || 'keine Änderung', opts.actorUid || uid);
+
+  const relogin = email !== oldEmail || username !== oldUsername || !!password;
+  if (relogin) await admin.auth().revokeRefreshTokens(uid);
+  return { ok: true, relogin };
+}
+
+// Jeder aktive Benutzer: eigenen Benutzernamen und eigene Login-E-Mail ändern (Name nur Superadmin).
+// Rolle: Custom Claim oder – falls keiner gesetzt ist – die Rolle unter users/{uid}.
+exports.updateOwnAccount = functions.https.onCall(async (data, ctx) => {
+  if (!ctx.auth) fail('unauthenticated', 'Bitte anmelden.');
+  const uid = ctx.auth.uid;
+  const claim = ctx.auth.token.role;
+  const role = claim || (await db.ref('users/' + uid + '/role').get()).val();
+  if (!ROLES.includes(role)) fail('permission-denied', 'Keine Berechtigung.');
+  return applyAccount(ctx.auth.token.email, uid, data, { allowName: claim === 'superadmin', allowPassword: false, actorUid: uid });
+});
+
+// Superadmin: Name, Benutzername, E-Mail und (optional) Passwort JEDES Kontos ändern.
+exports.updateUserAccount = functions.https.onCall(async (data, ctx) => {
+  need(ctx, ['superadmin']);
+  const uid = String((data && data.uid) || '');
+  if (!uid) fail('invalid-argument', 'Benutzer fehlt.');
+  return applyAccount(ctx.auth.token.email, uid, data, { allowName: true, allowPassword: true, actorUid: ctx.auth.uid });
+});

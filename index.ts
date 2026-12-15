@@ -48,6 +48,15 @@ async function requireAdmin(request: CallableRequest): Promise<Caller> {
   return { uid: record.uid, role, name: record.displayName ?? record.uid }
 }
 
+/** Jeder angemeldete, nicht gesperrte Benutzer mit gültiger Rolle (für Änderungen am EIGENEN Konto). */
+async function requireUser(request: CallableRequest): Promise<Caller> {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Bitte anmelden.')
+  const record = await auth.getUser(request.auth.uid)
+  const role = String(record.customClaims?.role ?? '') as Role
+  if (record.disabled || !ROLES.includes(role)) throw new HttpsError('permission-denied', 'Keine Berechtigung.')
+  return { uid: record.uid, role, name: record.displayName ?? record.uid }
+}
+
 function text(value: unknown, label: string, min: number, max: number): string {
   if (typeof value !== 'string') throw new HttpsError('invalid-argument', `${label} fehlt.`)
   const v = value.trim()
@@ -181,15 +190,33 @@ export const updateUser = onCall(async (request) => {
   const permissions = parsePermissions(d.permissions, role)
   const contactEmail = parseContactEmail(d.contactEmail)
 
-  await auth.updateUser(uid, { displayName })
+  // Benutzername ändern: nur Superadmin (ändert die interne Anmelde-Adresse).
+  const currentUsername = String((await db.doc(`users/${uid}`).get()).data()?.username ?? '')
+  let newUsername: string | undefined
+  if (d.username !== undefined && d.username !== null && String(d.username).trim() !== '') {
+    const u = parseUsername(d.username)
+    if (u !== currentUsername) {
+      if (caller.role !== 'superadmin') throw new HttpsError('permission-denied', 'Nur Superadmins dürfen Benutzernamen ändern.')
+      newUsername = u
+    }
+  }
+
+  try {
+    await auth.updateUser(uid, newUsername ? { displayName, email: usernameToEmail(newUsername) } : { displayName })
+  } catch (e: any) {
+    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'Dieser Benutzername ist bereits vergeben.')
+    throw new HttpsError('internal', 'Benutzer konnte nicht geändert werden.')
+  }
   await auth.setCustomUserClaims(uid, { role, permissions })
   await auth.revokeRefreshTokens(uid) // neue Rechte gelten sofort nach dem nächsten Login/Token-Refresh
   await db.doc(`users/${uid}`).update({
     displayName, jobTitle, department, role, permissions, contactEmail,
+    ...(newUsername ? { username: newUsername } : {}),
     updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid
   })
 
-  await audit(caller, 'user.update', uid, `Benutzer „${displayName}“ geändert (Rolle: ${role})`)
+  await audit(caller, 'user.update', uid,
+    `Benutzer „${displayName}“ geändert (Rolle: ${role})` + (newUsername ? `, Benutzername „${currentUsername}“ → „${newUsername}“` : ''))
   return { success: true }
 })
 
@@ -229,33 +256,33 @@ export const resetUserPassword = onCall(async (request) => {
 })
 
 /**
- * Superadmin ändert sein EIGENES Konto: Benutzername, Anzeigename, hinterlegte E-Mail.
- * Das Passwort wird im Client nach erneuter Anmeldung geändert (Settings.tsx).
- * Bei geändertem Benutzernamen werden alle Sitzungen widerrufen -> neu anmelden.
+ * Jeder Benutzer ändert sein EIGENES Konto: Benutzername und hinterlegte E-Mail
+ * (der Name nur als Superadmin). Das Passwort wird im Client nach erneuter
+ * Anmeldung geändert (Settings.tsx). Bei geändertem Benutzernamen werden alle
+ * Sitzungen widerrufen -> neu anmelden.
  */
 export const updateOwnAccount = onCall(async (request) => {
-  const caller = await requireAdmin(request)
-  if (caller.role !== 'superadmin') throw new HttpsError('permission-denied', 'Nur Superadmins dürfen das.')
+  const caller = await requireUser(request)
   const d = request.data ?? {}
 
   const record = await auth.getUser(caller.uid)
   const snap = await db.doc(`users/${caller.uid}`).get()
   const oldUsername = String(snap.data()?.username ?? record.email?.split('@')[0] ?? '')
 
-  const displayName = text(d.displayName, 'Name', 2, 80)
+  const displayName = caller.role === 'superadmin'
+    ? text(d.displayName, 'Name', 2, 80)
+    : String(snap.data()?.displayName ?? record.displayName ?? 'Benutzer')
   const username = parseUsername(d.username)
   const contactEmail = parseContactEmail(d.contactEmail)
   const usernameChanged = username !== oldUsername
 
-  if (usernameChanged) {
-    try {
-      await auth.updateUser(caller.uid, { email: usernameToEmail(username), displayName })
-    } catch (e: any) {
-      if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'Dieser Benutzername ist bereits vergeben.')
-      throw new HttpsError('internal', 'Benutzername konnte nicht geändert werden.')
-    }
-  } else {
-    await auth.updateUser(caller.uid, { displayName })
+  try {
+    await auth.updateUser(caller.uid, usernameChanged
+      ? { email: usernameToEmail(username), displayName }
+      : { displayName })
+  } catch (e: any) {
+    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'Dieser Benutzername ist bereits vergeben.')
+    throw new HttpsError('internal', 'Konto konnte nicht geändert werden.')
   }
 
   await db.doc(`users/${caller.uid}`).set({

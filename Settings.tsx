@@ -72,7 +72,7 @@ function PasswordPanel({ session }: { session: Session }) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-/** Nur Superadmin: eigenen Benutzernamen, Namen und hinterlegte E-Mail ändern. */
+/** Für jeden angemeldeten Benutzer: eigenen Benutzernamen und hinterlegte E-Mail ändern (Name nur Superadmin). */
 function AccountPanel({ session }: { session: Session }) {
   const toast = useToast()
   const { refresh, logout } = useAuth()
@@ -82,13 +82,14 @@ function AccountPanel({ session }: { session: Session }) {
   const [current, setCurrent] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const nameEditable = session.role === 'superadmin'
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (session.demo || !auth?.currentUser?.email) return
     const uname = normalizeUsername(username)
     const mail = email.trim().toLowerCase()
-    if (displayName.trim().length < 2) { setErr('Bitte einen Namen eingeben.'); return }
+    if (nameEditable && displayName.trim().length < 2) { setErr('Bitte einen Namen eingeben.'); return }
     if (!USERNAME_RE.test(uname)) { setErr('Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.'); return }
     if (mail && !EMAIL_RE.test(mail)) { setErr('Bitte eine gültige E-Mail-Adresse eingeben.'); return }
     if (!current) { setErr('Zur Bestätigung bitte das aktuelle Passwort eingeben.'); return }
@@ -96,7 +97,7 @@ function AccountPanel({ session }: { session: Session }) {
     try {
       const user = auth.currentUser
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, current))
-      const res = await callFn<{ usernameChanged: boolean }>('updateOwnAccount', { username: uname, displayName: displayName.trim(), contactEmail: mail })
+      const res = await callFn<{ usernameChanged: boolean }>('updateOwnAccount', { username: uname, displayName: nameEditable ? displayName.trim() : session.displayName, contactEmail: mail })
       setCurrent('')
       if (res.usernameChanged) {
         toast('Benutzername geändert. Bitte mit dem neuen Benutzernamen neu anmelden.')
@@ -113,9 +114,9 @@ function AccountPanel({ session }: { session: Session }) {
 
   return (
     <section className="panel">
-      <div className="panel-head"><div><span className="eyebrow">NUR SUPERADMIN</span><h2>Kontodaten ändern</h2></div></div>
+      <div className="panel-head"><div><span className="eyebrow">MEIN KONTO</span><h2>Kontodaten ändern</h2></div></div>
       <form className="form-grid" onSubmit={submit} style={{ maxWidth: 460, marginTop: 14 }}>
-        <Field label="Name"><input value={displayName} onChange={e => setDisplayName(e.target.value)} disabled={session.demo} /></Field>
+        <Field label="Name"><input value={displayName} onChange={e => setDisplayName(e.target.value)} disabled={session.demo || !nameEditable} /></Field>
         <Field label="Benutzername (für die Anmeldung)"><input value={username} onChange={e => setUsername(e.target.value)} autoCapitalize="none" disabled={session.demo} /></Field>
         <Field label="Hinterlegte E-Mail-Adresse (optional)"><input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@firma.de" disabled={session.demo} /></Field>
         <Field label="Aktuelles Passwort (zur Bestätigung)"><input type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} disabled={session.demo} /></Field>
@@ -187,10 +188,10 @@ export default function Settings({ session }: { session: Session }) {
       {session.demo && <DemoBanner />}
       <div className="welcome-row">
         <div><span className="eyebrow">KONTO</span><h1>Einstellungen<span className="title-dot">.</span></h1>
-          <p>{superadmin ? 'Deine Kontodaten, Passwort, Konten-Übersicht und Audit-Protokoll.' : 'Verwalte hier dein Passwort.'}</p></div>
+          <p>{superadmin ? 'Deine Kontodaten, Passwort, Konten-Übersicht und Audit-Protokoll.' : 'Verwalte hier deinen Benutzernamen, deine E-Mail und dein Passwort.'}</p></div>
       </div>
       <div style={{ display: 'grid', gap: 15 }}>
-        {superadmin && <AccountPanel session={session} />}
+        <AccountPanel session={session} />
         <PasswordPanel session={session} />
         {superadmin && <AccountsPanel session={session} />}
         {superadmin && <AuditPanel session={session} />}

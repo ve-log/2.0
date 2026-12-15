@@ -272,8 +272,8 @@ function askUsername(){const d=$('#dlg');
     catch(x){m('Nicht möglich: '+esc(x.message))}};
   d.showModal()}
 function allowed(){
-  if(me.role==='guest')return ['dashboard'];
-  return MENU.map(m=>m[0]).filter(k=>k==='dashboard'||(k==='benutzer'?priv():MODS[k]?can(MODS[k].p,'view'):can(k==='berichte'?'reports':'settings','view')));
+  if(me.role==='guest')return ['dashboard','einstellungen'];
+  return MENU.map(m=>m[0]).filter(k=>k==='dashboard'||k==='einstellungen'||(k==='benutzer'?priv():MODS[k]?can(MODS[k].p,'view'):can(k==='berichte'?'reports':'settings','view')));
 }
 function buildNav(){
   const ok=allowed();
@@ -421,9 +421,37 @@ async function settings(){
   const c=await val('settings/company')||{}, sup=me.role==='superadmin';
   let a=[];try{a=Object.values((await db.ref('auditLogs').limitToLast(50).get()).val()||{}).reverse()}catch(e){a=null}
   const F=[['name','Firmenname'],['address','Adresse'],['phone','Telefon'],['email','E-Mail']];
-  $('#main').innerHTML=head('Einstellungen','System und Unternehmensdaten')+`<div class="panel" style="margin-bottom:16px"><h3>Unternehmensdaten</h3><form id="sf" style="max-width:480px">${F.map(f=>`<label>${f[1]}<input name="${f[0]}" value="${esc(c[f[0]])}" ${sup?'':'disabled'}></label>`).join('')}${sup?'<button class="btn sig full">Speichern</button>':'<p class="demo">Nur ein Superadmin kann diese Daten ändern.</p>'}<div id="smsg"></div></form></div>
-  <div class="panel"><h3>Audit-Protokoll</h3>${a===null?'<div class="empty">Kein Zugriff auf das Protokoll.</div>':`<div class="tw"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Aktion</th><th>Details</th></tr></thead><tbody>${a.map(x=>`<tr><td>${fmt(x.ts)}</td><td>${esc(x.username||x.email)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')||'<tr><td colspan="4">Noch keine Einträge.</td></tr>'}</tbody></table></div>`}</div>`;
-  if(sup)$('#sf').onsubmit=async e=>{e.preventDefault();const o={};new FormData(e.target).forEach((v,n)=>o[n]=v);
+  const sys=can('settings','view');
+  const acct=`<div class="panel" style="margin-bottom:16px"><h3>Mein Konto</h3><form id="af" style="max-width:480px"><label>Name${sup?'':' (nur ein Superadmin kann den Namen ändern)'}<input name="name" value="${esc(me.name)}" required minlength="2" maxlength="80" ${sup?'':'disabled'}></label><label>Benutzername (für die Anmeldung)<input name="username" value="${esc(me.username)}" required minlength="3" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>E-Mail-Adresse<input name="email" type="email" value="${esc(me.email)}" required autocomplete="email"></label><label>Aktuelles Passwort (zur Bestätigung)<input name="cur" type="password" required autocomplete="current-password"></label><p class="demo">Wenn du Benutzername oder E-Mail änderst, wirst du abgemeldet und meldest dich mit den neuen Daten wieder an.</p><button class="btn sig full">Speichern</button><div id="acmsg" role="alert"></div></form></div>
+  <div class="panel" style="margin-bottom:16px"><h3>Passwort ändern</h3><form id="pf" style="max-width:480px"><label>Aktuelles Passwort<input name="cur" type="password" required autocomplete="current-password"></label><label>Neues Passwort (mindestens 8 Zeichen)<input name="n1" type="password" required minlength="8" autocomplete="new-password"></label><label>Neues Passwort wiederholen<input name="n2" type="password" required minlength="8" autocomplete="new-password"></label><button class="btn sig full">Passwort ändern</button><div id="pwmsg" role="alert"></div></form></div>`;
+  $('#main').innerHTML=head('Einstellungen',sys?'Mein Konto, System und Unternehmensdaten':'Mein Konto')+acct+(sys?`<div class="panel" style="margin-bottom:16px"><h3>Unternehmensdaten</h3><form id="sf" style="max-width:480px">${F.map(f=>`<label>${f[1]}<input name="${f[0]}" value="${esc(c[f[0]])}" ${sup?'':'disabled'}></label>`).join('')}${sup?'<button class="btn sig full">Speichern</button>':'<p class="demo">Nur ein Superadmin kann diese Daten ändern.</p>'}<div id="smsg"></div></form></div>
+  <div class="panel"><h3>Audit-Protokoll</h3>${a===null?'<div class="empty">Kein Zugriff auf das Protokoll.</div>':`<div class="tw"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Aktion</th><th>Details</th></tr></thead><tbody>${a.map(x=>`<tr><td>${fmt(x.ts)}</td><td>${esc(x.username||x.email)}</td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join('')||'<tr><td colspan="4">Noch keine Einträge.</td></tr>'}</tbody></table></div>`}</div>`:'');
+  {
+    const wrongPw=x=>x&&(x.code==='auth/invalid-credential'||x.code==='auth/wrong-password');
+    const note=(id,t,ok)=>{$(id).innerHTML=`<div class="msg ${ok?'okm':'err'}">${esc(t)}</div>`};
+    $('#af').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target)),un=normUser(o.username),mail=String(o.email).trim().toLowerCase();
+      if(!UN_RE.test(un)){note('#acmsg',UN_MSG);return}
+      try{
+        const u=auth.currentUser;
+        await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,o.cur));
+        const nm=sup?String(o.name).trim():me.name;
+        const r=await call('updateOwnAccount',{name:nm,username:un,email:mail});
+        if(r.relogin){await auth.signOut();msg('Gespeichert. Bitte melde dich mit den neuen Daten an.',true);return}
+        me.name=nm;me.username=un;me.email=mail;$('#who-n').textContent=me.name;
+        note('#acmsg','Gespeichert.',true);
+      }catch(x){note('#acmsg',wrongPw(x)?'Das aktuelle Passwort ist falsch.':(x.code&&String(x.code).startsWith('auth/')?errText(x):x.message))}};
+    $('#pf').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));
+      if(o.n1.length<8){note('#pwmsg','Das neue Passwort braucht mindestens 8 Zeichen.');return}
+      if(o.n1===o.cur){note('#pwmsg','Das neue Passwort muss sich vom aktuellen unterscheiden.');return}
+      if(o.n1!==o.n2){note('#pwmsg','Die beiden neuen Passwörter stimmen nicht überein.');return}
+      try{
+        const u=auth.currentUser;
+        await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,o.cur));
+        await u.updatePassword(o.n1);
+        log('Eigenes Passwort geändert');e.target.reset();note('#pwmsg','Passwort geändert.',true);
+      }catch(x){note('#pwmsg',wrongPw(x)?'Das aktuelle Passwort ist falsch.':errText(x))}};
+  }
+  if(sup&&sys)$('#sf').onsubmit=async e=>{e.preventDefault();const o={};new FormData(e.target).forEach((v,n)=>o[n]=v);
     try{await db.ref('settings/company').set(o);log('Unternehmensdaten gespeichert');$('#smsg').innerHTML='<div class="msg okm">Gespeichert.</div>'}catch(x){$('#smsg').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}};
 }
 
@@ -437,12 +465,13 @@ async function users(){
   ${E.map(([id,u])=>{const s=S(u.role),own=id===me.uid;return `<tr data-id="${id}"><td>${esc(u.name)}</td><td>${esc(u.username||'–')}</td><td>${esc(u.email)}</td>
   <td>${sup&&!own?`<select class="r" aria-label="Rolle">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===(ROLES[u.role]?u.role:'employee')?'selected':''}>${v}</option>`).join('')}</select>`:esc(ROLES[u.role]||'–')}</td>
   <td><span class="badge ${s[1]}">${s[0]}</span></td>
-  <td style="white-space:nowrap">${own?'<span class="demo">Dein Konto</span>':''}${sup&&!own?`<button class="btn sm sig" data-a="ok">${ROLES[u.role]?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button> <button class="btn sm ghost" data-a="mail">Passwort-Mail</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="6">Noch keine Konten.</td></tr>'}
+  <td style="white-space:nowrap">${own?'<span class="demo">Dein Konto</span>':''}${sup&&!own?`<button class="btn sm sig" data-a="ok">${ROLES[u.role]?'Rolle speichern':'Freischalten'}</button> <button class="btn sm ghost" data-a="block">Sperren</button> <button class="btn sm ghost" data-a="perm">Rechte</button> <button class="btn sm ghost" data-a="acct">Konto</button> <button class="btn sm ghost" data-a="mail">Passwort-Mail</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="6">Noch keine Konten.</td></tr>'}
   </tbody></table></div><p class="demo" style="margin-top:12px">Änderungen gelten sofort. Die betroffene Person muss die Seite neu laden.</p></div>`;
   el.querySelectorAll('tr[data-id]').forEach(tr=>{const id=tr.dataset.id,u=L[id];
     tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;
       try{
         if(a==='perm')return perms(id,u.name);
+        if(a==='acct')return acctDlg(id,u);
         if(a==='mail'){await auth.sendPasswordResetEmail(u.email);alert('Der Link zum Zurücksetzen wurde an '+u.email+' gesendet.');return}
         const role=a==='ok'?tr.querySelector('.r').value:'blocked';
         await db.ref('users/'+id).update({role,status:a==='ok'?'active':'blocked'});
@@ -450,6 +479,15 @@ async function users(){
       }catch(x){alert('Nicht möglich: '+x.message)}})});
   if(sup)$('#nu').onclick=newUser;
 }
+/* Superadmin: Name, Benutzername, E-Mail und optional ein neues Passwort für ein beliebiges Konto. */
+function acctDlg(uid,u){const d=$('#dlg');
+  d.innerHTML=`<form id="df"><h3>Konto: ${esc(u.name||u.email)}</h3><label>Name<input name="name" value="${esc(u.name)}" required minlength="2" maxlength="80"></label><label>Benutzername<input name="username" value="${esc(u.username||'')}" required minlength="3" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>E-Mail-Adresse (Login)<input name="email" type="email" value="${esc(u.email)}" required></label><label>Neues Passwort (leer lassen = unverändert, mindestens 8 Zeichen)<input name="password" type="text" minlength="8" autocomplete="off"></label><p class="demo">Bei Änderung von Benutzername, E-Mail oder Passwort wird die Person abgemeldet und muss sich neu anmelden.</p><div id="dm"></div><div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Speichern</button></div></form>`;
+  $('#dx').onclick=()=>d.close();
+  $('#df').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target)),un=normUser(o.username),m=t=>{$('#dm').innerHTML='<div class="msg err">'+esc(t)+'</div>'};
+    if(!UN_RE.test(un)){m(UN_MSG);return}
+    try{await call('updateUserAccount',{uid,name:String(o.name).trim(),username:un,email:String(o.email).trim().toLowerCase(),password:o.password||''});
+      d.close();users()}catch(x){m(x.message)}};
+  d.showModal()}
 function newUser(){const d=$('#dlg');
   d.innerHTML=`<form id="df"><h3>Neuen Benutzer anlegen</h3><label>Vorname<input name="first" required></label><label>Nachname<input name="last" required></label><label>E-Mail<input name="email" type="email" required></label><label>Benutzername<input name="username" required minlength="3" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vorname.nachname"></label><label>Passwort (mindestens 8 Zeichen)<input name="pw" type="text" minlength="8" required></label><label>Rolle<select name="role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='employee'?'selected':''}>${v}</option>`).join('')}</select></label><div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Anlegen</button></div></form>`;
   $('#dx').onclick=()=>d.close();
