@@ -525,6 +525,15 @@
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('view').val() === true)",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('upload').val() === true)"
     },
+    "rentalPhotos": {
+      "$token": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('rentals').child('view').val() === true)",
+        "$photoId": {
+          ".write": "!data.exists() && newData.exists() && $token.matches(/^[a-z0-9]{20,64}$/)",
+          ".validate": "newData.isString() && newData.val().length < 700000 && newData.val().beginsWith('data:image/jpeg;base64,')"
+        }
+      }
+    },
     "workshop": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('workshop').child('view').val() === true)",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('workshop').child('edit').val() === true)"

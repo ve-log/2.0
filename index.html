@@ -134,7 +134,6 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
 
@@ -267,9 +266,10 @@ async function photos(r){
   $('#dx').onclick=()=>d.close();d.showModal();
   try{
     if(!r.uploadToken){$('#pg').innerHTML='<p class="demo">Noch keine Fotos hochgeladen.</p>';return}
-    const res=await firebase.storage().ref('rentalPhotos/'+r.uploadToken).listAll();
-    const urls=await Promise.all(res.items.sort((a,b)=>a.name.localeCompare(b.name)).map(i=>i.getDownloadURL()));
-    $('#pg').innerHTML=urls.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">'+urls.map(u=>'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>').join('')+'</div>':'<p class="demo">Noch keine Fotos hochgeladen.</p>';
+    const snap=await db.ref('rentalPhotos/'+r.uploadToken).get(),o=snap.val()||{};
+    const urls=Object.keys(o).sort().map(k=>o[k]);
+    $('#pg').innerHTML=urls.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">'+urls.map((u,i)=>'<img data-i="'+i+'" src="'+u+'" alt="Foto '+(i+1)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:zoom-in">').join('')+'</div>':'<p class="demo">Noch keine Fotos hochgeladen.</p>';
+    $('#pg').querySelectorAll('img').forEach(im=>im.onclick=()=>{const w=window.open('','_blank');if(w)w.document.write('<title>Foto</title><body style="margin:0;background:#111"><img src="'+urls[im.dataset.i]+'" style="max-width:100%;display:block;margin:auto">')});
   }catch(x){$('#pg').innerHTML='<div class="msg err">Fotos konnten nicht geladen werden: '+esc(x.message)+'</div>'}
 }
 /* Öffentliche Upload-Seite (QR-Code): ?up=<token> – ohne Anmeldung */
@@ -281,13 +281,14 @@ function uploadPage(tok){
   const us=document.getElementById('us');
   if(!TOK_RE.test(tok)){us.className='er';us.textContent='Link ungültig – bitte den QR-Code erneut scannen.';return}
   let done=0,total=0;
-  const shrink=async f=>{try{const bm=await createImageBitmap(f),s=Math.min(1,2200/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',0.85))}catch(e){return f}};
+  const shrink=async f=>{const bm=await createImageBitmap(f),sc=Math.min(1,1280/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+    let q=0.72,d=c.toDataURL('image/jpeg',q);while(d.length>600000&&q>0.3){q-=0.12;d=c.toDataURL('image/jpeg',q)}if(d.length>650000)throw new Error('zu groß');return d};
   const send=async files=>{
     const L=Array.from(files||[]).filter(f=>f.type.startsWith('image/'));if(!L.length)return;
     total+=L.length;us.className='';us.textContent='Lädt hoch … '+done+'/'+total;
     let bad=false;
-    for(const f of L){try{const b=await shrink(f),n=Date.now()+'-'+Math.random().toString(16).slice(2,8);
-      await firebase.storage().ref('rentalPhotos/'+tok+'/'+n+'.jpg').put(b,{contentType:'image/jpeg'});done++;us.textContent='Lädt hoch … '+done+'/'+total}catch(e){bad=true}}
+    for(const f of L){try{const d=await shrink(f);
+      await db.ref('rentalPhotos/'+tok).push().set(d);done++;us.textContent='Lädt hoch … '+done+'/'+total}catch(e){bad=true}}
     if(bad){us.className='er';us.textContent='Ein Foto konnte nicht hochgeladen werden. Bitte Verbindung prüfen und erneut versuchen.'}
     else{us.className='ok';us.textContent='✓ '+done+' Foto'+(done===1?'':'s')+' hochgeladen. Weitere können jederzeit folgen.'}
     document.getElementById('u1').value='';document.getElementById('u2').value='';
