@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { FileDown, Images, Plus, RotateCcw, Search, Truck } from 'lucide-react'
+import { FileDown, Plus, RotateCcw, Search, Truck } from 'lucide-react'
 import { collection, doc, limit, orderBy, query, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore'
-import { getDownloadURL, listAll, ref } from 'firebase/storage'
 import QRCode from 'qrcode'
 import { db, storage } from '../firebase'
 import { useLiveQuery } from '../hooks'
@@ -10,7 +9,7 @@ import { formatDate } from '../lib/username'
 import type { Machine, Rental } from '../types'
 import { DemoBanner, ErrorBox, Field, Modal, useToast } from '../components/ui'
 import { CHECK_GROUPS, OPTIONS, defaultValues, newUploadToken, uploadUrl } from '../lib/protocol'
-import { downloadHandoverPdf } from '../lib/pdf'
+import { downloadHandoverPdf, downloadReturnPdf } from '../lib/pdf'
 
 const today = () => {
   const d = new Date()
@@ -28,7 +27,6 @@ export default function Rentals({ session }: { session: Session }) {
   const [tab, setTab] = useState<'active' | 'returned' | 'all'>('active')
   const [creating, setCreating] = useState(false)
   const [returning, setReturning] = useState<Rental | null>(null)
-  const [photos, setPhotos] = useState<Rental | null>(null)
   const toast = useToast()
 
   async function pdfFor(r: Rental) {
@@ -81,7 +79,6 @@ export default function Rentals({ session }: { session: Session }) {
                   <td><span className={`status ${r.status === 'active' ? 'rented' : 'available'}`}>{r.status === 'active' ? 'Vermietet' : 'Zurückgegeben'}</span></td>
                   <td className="row-actions">
                     <button className="icon-btn" title="Übergabe-Protokoll (PDF)" onClick={() => void pdfFor(r)}><FileDown size={16} /></button>
-                    {r.uploadToken && <button className="icon-btn" title="Fotos ansehen" onClick={() => setPhotos(r)}><Images size={16} /></button>}
                     {canReturn && r.status === 'active' && <button className="icon-btn" title="Zurücknehmen" onClick={() => setReturning(r)}><RotateCcw size={16} /></button>}
                   </td>
                 </tr>
@@ -92,7 +89,6 @@ export default function Rentals({ session }: { session: Session }) {
       </section>
 
       {creating && <RentalForm session={session} onClose={() => setCreating(false)} />}
-      {photos && <PhotosDialog rental={photos} onClose={() => setPhotos(null)} />}
       {returning && <ReturnDialog session={session} rental={returning} onClose={() => setReturning(null)} />}
     </>
   )
@@ -241,40 +237,44 @@ function RentalForm({ session, onClose }: { session: Session; onClose: () => voi
 
 function ReturnDialog({ session, rental, onClose }: { session: Session; rental: Rental; onClose: () => void }) {
   const toast = useToast()
+  const [hours, setHours] = useState('')
+  const [kilometers, setKilometers] = useState('')
+  const [fuel, setFuel] = useState('Unbekannt')
+  const [damages, setDamages] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-
   async function confirm() {
     if (!db) return
-    const firestore = db
     setBusy(true); setErr('')
     try {
-      await runTransaction(firestore, async tx => {
-        const rref = doc(firestore, 'rentals', rental.id)
-        const mref = doc(firestore, 'machines', rental.machineId)
+      const returnUploadToken = newUploadToken()
+      const returnedAt = new Date()
+      const returnData = { returnUploadToken, returnedHours: hours.trim(), returnedKilometers: kilometers.trim(), returnedFuel: fuel, returnDamages: damages.trim(), returnedAt: serverTimestamp(), returnedBy: session.uid, returnedByName: session.displayName }
+      await runTransaction(db, async tx => {
+        const rref = doc(db, 'rentals', rental.id), mref = doc(db, 'machines', rental.machineId)
         const [rs, ms] = await Promise.all([tx.get(rref), tx.get(mref)])
         if (!rs.exists() || rs.data().status !== 'active') throw new Error('DONE')
-        tx.update(rref, { status: 'returned', returnedAt: serverTimestamp(), returnedBy: session.uid })
-        // Nur zurücksetzen, wenn die Maschine noch als vermietet geführt wird (z. B. nicht zwischenzeitlich in der Werkstatt).
+        tx.update(rref, { status: 'returned', ...returnData })
         if (ms.exists() && ms.data().status === 'rented') tx.update(mref, { status: 'available', updatedAt: serverTimestamp(), updatedBy: session.uid })
       })
-      toast('Maschine zurückgenommen.')
+      const completed: Rental = { ...rental, status: 'returned', ...returnData, returnedAt: { toDate: () => returnedAt } as any }
+      await downloadReturnPdf(completed)
+      toast('Rückgabe gespeichert. Rückgabe-PDF mit eigenem QR-Code wurde erstellt.')
       onClose()
-    } catch (e) {
-      setErr((e as Error).message === 'DONE' ? 'Diese Vermietung wurde bereits abgeschlossen.' : 'Rücknahme fehlgeschlagen (Berechtigung?).')
-    } finally { setBusy(false) }
+    } catch (e) { setErr((e as Error).message === 'DONE' ? 'Diese Vermietung wurde bereits abgeschlossen.' : ((e as Error).message || 'Rücknahme fehlgeschlagen (Berechtigung?).')) }
+    finally { setBusy(false) }
   }
-
-  return (
-    <Modal title="Maschine zurücknehmen" onClose={onClose}>
-      <p><b>{rental.machineName}</b> ({rental.inventoryNumber}) von <b>{rental.customerName}</b> wird als zurückgegeben gebucht und wieder auf „Verfügbar“ gesetzt.</p>
-      <ErrorBox message={err} />
-      <div className="form-actions">
-        <button className="secondary" onClick={onClose}>Abbrechen</button>
-        <button className="primary" onClick={() => void confirm()} disabled={busy}>{busy ? 'Bucht …' : 'Zurücknehmen'}</button>
-      </div>
-    </Modal>
-  )
+  return <Modal title="Maschine zurücknehmen" onClose={onClose}>
+    <p><b>{rental.machineName}</b> ({rental.inventoryNumber}) von <b>{rental.customerName}</b>.</p>
+    <div className="form-grid">
+      <Field label="Betriebsstunden bei Rückgabe"><input value={hours} onChange={e => setHours(e.target.value)} inputMode="decimal" /></Field>
+      <Field label="Kilometerstand bei Rückgabe"><input value={kilometers} onChange={e => setKilometers(e.target.value)} inputMode="decimal" /></Field>
+      <Field label="Kraftstoffstand"><select value={fuel} onChange={e => setFuel(e.target.value)}><option>Unbekannt</option><option>Voll</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Reserve</option></select></Field>
+      <div className="full-row"><Field label="Schäden / Bemerkungen bei Rückgabe"><textarea rows={3} value={damages} onChange={e => setDamages(e.target.value)} maxLength={1500} /></Field></div>
+    </div>
+    <p className="muted">Nach dem Speichern wird ein separates Rückgabe-PDF mit eigenem QR-Code erstellt. Über den QR-Code können Rückgabefotos aufgenommen werden.</p>
+    <ErrorBox message={err} /><div className="form-actions"><button className="secondary" onClick={onClose}>Abbrechen</button><button className="primary" onClick={() => void confirm()} disabled={busy}>{busy ? 'Speichert …' : 'Rückgabe speichern & PDF erstellen'}</button></div>
+  </Modal>
 }
 
 function SavedDialog({ rental, onClose }: { rental: Rental; onClose: () => void }) {
@@ -296,23 +296,3 @@ function SavedDialog({ rental, onClose }: { rental: Rental; onClose: () => void 
   )
 }
 
-function PhotosDialog({ rental, onClose }: { rental: Rental; onClose: () => void }) {
-  const [urls, setUrls] = useState<string[] | null>(null)
-  const [err, setErr] = useState('')
-  useEffect(() => {
-    if (!storage || !rental.uploadToken) return
-    const st = storage
-    listAll(ref(st, `rentalPhotos/${rental.uploadToken}`))
-      .then(res => Promise.all(res.items.sort((a, b) => a.name.localeCompare(b.name)).map(i => getDownloadURL(i))))
-      .then(setUrls)
-      .catch(() => { setErr('Fotos konnten nicht geladen werden (Berechtigung?).'); setUrls([]) })
-  }, [rental.uploadToken])
-  return (
-    <Modal title={`Fotos – ${rental.machineName}`} onClose={onClose}>
-      <ErrorBox message={err} />
-      {urls === null ? <p className="muted">Lädt …</p>
-        : urls.length === 0 ? <p className="muted">Noch keine Fotos hochgeladen.</p>
-        : <div className="photo-grid">{urls.map(u => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" loading="lazy" /></a>)}</div>}
-    </Modal>
-  )
-}

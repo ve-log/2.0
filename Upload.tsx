@@ -71,7 +71,7 @@ export default function Upload({ token }: { token: string }) {
       }
     }
     setBusy(false)
-    if (uploaded > 0) setSuccess(`${uploaded} von ${list.length} Foto(s) erfolgreich hochgeladen. Die Fotos sind in VE-Log unter Vermietungen beim Bild-Symbol sichtbar.`)
+    if (uploaded > 0) setSuccess(`${uploaded} von ${list.length} Foto(s) erfolgreich hochgeladen. Die Fotos sind dauerhaft in der Maschinenakte unter Maschinen → Fotos sichtbar.`)
     if (cam.current) cam.current.value = ''
     if (gal.current) gal.current.value = ''
   }
@@ -81,7 +81,7 @@ export default function Upload({ token }: { token: string }) {
       <div className="upload-card">
         <div className="upload-brand">VE-Log</div>
         <h1>Fotodokumentation</h1>
-        <p>Fotos zu dieser Maschine hochladen (Vorschäden, Zustand, Schäden bei Rückgabe).</p>
+        <p>Fotos zum Maschinenzustand hochladen. Der QR-Code ordnet die Bilder automatisch der Übergabe oder Rückgabe zu.</p>
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => void send(e.target.files)} />
         <input ref={gal} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={e => void send(e.target.files)} />
         <button className="primary upload-btn" disabled={busy} onClick={() => cam.current?.click()}><Camera size={20} /> Foto aufnehmen</button>

@@ -151,12 +151,11 @@ function MachinePhotosDialog({ machine, onClose }: { machine: Machine; onClose: 
       if (!db || !storage) { setErr('Firebase ist nicht eingerichtet.'); setItems([]); return }
       try {
         const snap = await getDocs(query(collection(db, 'rentals'), where('machineId', '==', machine.id)))
-        const rentals = snap.docs.map(d => ({ id: d.id, ...d.data() as { uploadToken?: string; startDate?: string; customerName?: string } }))
-        const groups = await Promise.all(rentals.filter(r => r.uploadToken).map(async rental => {
-          const result = await listAll(ref(storage!, `rentalPhotos/${rental.uploadToken}`))
-          const urls = await Promise.all(result.items.map(async file => ({ url: await getDownloadURL(file), rentalLabel: `${rental.startDate ?? ''} · ${rental.customerName ?? 'Vermietung'}` })))
-          return urls
-        }))
+        const rentals = snap.docs.map(d => ({ id: d.id, ...d.data() as { uploadToken?: string; returnUploadToken?: string; startDate?: string; customerName?: string } }))
+        const groups = await Promise.all(rentals.flatMap(rental => [
+          rental.uploadToken ? (async () => { const result = await listAll(ref(storage!, `rentalPhotos/${rental.uploadToken}`)); return Promise.all(result.items.map(async file => ({ url: await getDownloadURL(file), rentalLabel: `${rental.startDate ?? ''} · ${rental.customerName ?? 'Vermietung'} · Übergabe` }))) })() : Promise.resolve([]),
+          rental.returnUploadToken ? (async () => { const result = await listAll(ref(storage!, `rentalPhotos/${rental.returnUploadToken}`)); return Promise.all(result.items.map(async file => ({ url: await getDownloadURL(file), rentalLabel: `${rental.startDate ?? ''} · ${rental.customerName ?? 'Vermietung'} · Rückgabe` }))) })() : Promise.resolve([])
+        ]))
         if (!cancelled) setItems(groups.flat())
       } catch (e) {
         if (!cancelled) { setErr((e as { code?: string })?.code === 'permission-denied' ? 'Keine Berechtigung, die Vermietungsfotos zu lesen.' : 'Fotos konnten nicht geladen werden. Bitte Firebase-Berechtigungen prüfen.'); setItems([]) }
@@ -167,7 +166,7 @@ function MachinePhotosDialog({ machine, onClose }: { machine: Machine; onClose: 
   }, [machine.id])
   return (
     <Modal title={`Maschinenfotos – ${machine.name}`} onClose={onClose}>
-      <p className="muted">Alle Fotos aus den Vermietungen dieser Maschine. Die Bilder bleiben nach der Rückgabe über die Maschinenübersicht erreichbar.</p>
+      <p className="muted">Übergabe- und Rückgabefotos dieser Maschine. Die Bilder bleiben dauerhaft in der Maschinenakte erreichbar.</p>
       <ErrorBox message={err} />
       {items === null ? <p className="muted">Fotos werden geladen …</p>
         : items.length === 0 ? <p className="muted">Für diese Maschine wurden noch keine Fotos hochgeladen.</p>

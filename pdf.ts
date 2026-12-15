@@ -151,3 +151,34 @@ export async function downloadHandoverPdf(r: Rental): Promise<void> {
   const doc = await buildHandoverPdf(r)
   doc.save(`Uebergabe-Protokoll ${contractNumber(r)}.pdf`)
 }
+
+
+/** Separates Rückgabe-Protokoll mit eigenem QR-Code für Rückgabe-Fotos. */
+export async function buildReturnPdf(r: Rental): Promise<jsPDF> {
+  if (!r.returnUploadToken) throw new Error('Für die Rückgabe gibt es noch keinen Foto-QR-Code.')
+  const link = uploadUrl(r.returnUploadToken)
+  const qr = await QRCode.toDataURL(link, { margin: 0, width: 400, errorCorrectionLevel: 'M' })
+  const returned = r.returnedAt ? r.returnedAt.toDate() : new Date()
+  const when = returned.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'medium' })
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const W = 210, M = 15, R = 195
+  let y = 30
+  doc.setFont('helvetica', 'bold').setFontSize(15).setTextColor(146, 47, 43).text(COMPANY.name, M, 16)
+  doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(60).text(COMPANY.lines, R, 12, { align: 'right' })
+  doc.setDrawColor(146, 47, 43).line(M, 22, R, 22)
+  const line = (label: string, value?: string) => { doc.setFont('helvetica', 'normal').setFontSize(10).text(label, M, y); doc.setFont('helvetica', 'bold').text(value?.trim() || '–', 90, y); y += 8 }
+  doc.setFont('helvetica', 'bold').setFontSize(14).text(`Rückgabe-Protokoll – Mietvertrag ${contractNumber(r)}`, M, y); y += 14
+  line('Kunde', r.customerName); line('Maschine', `${r.machineName} (${r.inventoryNumber})`); line('Seriennummer', r.serialNumber)
+  line('Mietzeitraum', `${de(r.startDate)}${r.plannedEnd ? ` – ${de(r.plannedEnd)}` : ''}`); line('Rückgabe am', when); line('Rücknahme durch', r.returnedByName || '')
+  y += 5; doc.setFillColor(233,234,236).rect(M,y,180,7,'F'); doc.setFont('helvetica','bold').setFontSize(10).text('Betriebsstände und Zustand bei Rückgabe', M+2,y+5); y += 14
+  line('Betriebsstunden', r.returnedHours); line('Kilometerstand', r.returnedKilometers); line('Kraftstoffstand', r.returnedFuel)
+  doc.setFont('helvetica','normal').setFontSize(10).text('Festgestellte Schäden / Bemerkungen:', M, y); y += 7
+  const damageLines = doc.splitTextToSize(r.returnDamages?.trim() || 'Keine zusätzlichen Schäden dokumentiert.', 178); doc.text(damageLines, M, y); y += damageLines.length * 5 + 8
+  doc.setFillColor(233,234,236).rect(M,y,180,7,'F'); doc.setFont('helvetica','bold').text('Fotodokumentation Rückgabe', M+2,y+5); y += 12
+  doc.setFont('helvetica','normal').setFontSize(9).text('QR-Code scannen, um Fotos zum Rückgabezustand dieser Maschine hochzuladen.', M, y); y += 5
+  doc.addImage(qr,'PNG', (W-42)/2,y,42,42); y += 49
+  doc.setFont('helvetica','normal').setFontSize(9).text('Unterschrift Vermieter: __________________________', M, y).text('Unterschrift Kunde: __________________________', 110, y)
+  doc.setFont('helvetica','normal').setFontSize(9).text(`Erstellt: ${when}`, M, 278)
+  return doc
+}
+export async function downloadReturnPdf(r: Rental): Promise<void> { const doc = await buildReturnPdf(r); doc.save(`Rueckgabe-Protokoll ${contractNumber(r)}.pdf`) }
