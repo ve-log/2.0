@@ -72,6 +72,18 @@ function parsePassword(value: unknown): string {
   return value
 }
 
+/** Hinterlegte Kontakt-E-Mail (optional). Leerer String = E-Mail entfernen. */
+function parseContactEmail(value: unknown): string {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'string') throw new HttpsError('invalid-argument', 'E-Mail ist ungültig.')
+  const v = value.trim().toLowerCase()
+  if (v === '') return ''
+  if (v.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
+    throw new HttpsError('invalid-argument', 'Bitte eine gültige E-Mail-Adresse eingeben.')
+  }
+  return v
+}
+
 function parseRole(value: unknown): Role {
   if (typeof value !== 'string' || !ROLES.includes(value as Role)) {
     throw new HttpsError('invalid-argument', 'Ungültige Rolle.')
@@ -123,6 +135,7 @@ export const createUser = onCall(async (request) => {
   const role = parseRole(d.role)
   assertCanManage(caller, role)
   const permissions = parsePermissions(d.permissions, role)
+  const contactEmail = parseContactEmail(d.contactEmail)
 
   let uid: string
   try {
@@ -137,7 +150,7 @@ export const createUser = onCall(async (request) => {
   try {
     await auth.setCustomUserClaims(uid, { role, permissions })
     await db.doc(`users/${uid}`).set({
-      uid, username, displayName, department, jobTitle, role, permissions,
+      uid, username, displayName, department, jobTitle, role, permissions, contactEmail,
       active: true, createdAt: FieldValue.serverTimestamp(), createdBy: caller.uid
     })
   } catch {
@@ -166,12 +179,13 @@ export const updateUser = onCall(async (request) => {
   const role = parseRole(d.role)
   assertCanManage(caller, role)
   const permissions = parsePermissions(d.permissions, role)
+  const contactEmail = parseContactEmail(d.contactEmail)
 
   await auth.updateUser(uid, { displayName })
   await auth.setCustomUserClaims(uid, { role, permissions })
   await auth.revokeRefreshTokens(uid) // neue Rechte gelten sofort nach dem nächsten Login/Token-Refresh
   await db.doc(`users/${uid}`).update({
-    displayName, jobTitle, department, role, permissions,
+    displayName, jobTitle, department, role, permissions, contactEmail,
     updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid
   })
 
@@ -212,4 +226,46 @@ export const resetUserPassword = onCall(async (request) => {
 
   await audit(caller, 'user.passwordReset', uid, 'Passwort zurückgesetzt')
   return { success: true }
+})
+
+/**
+ * Superadmin ändert sein EIGENES Konto: Benutzername, Anzeigename, hinterlegte E-Mail.
+ * Das Passwort wird im Client nach erneuter Anmeldung geändert (Settings.tsx).
+ * Bei geändertem Benutzernamen werden alle Sitzungen widerrufen -> neu anmelden.
+ */
+export const updateOwnAccount = onCall(async (request) => {
+  const caller = await requireAdmin(request)
+  if (caller.role !== 'superadmin') throw new HttpsError('permission-denied', 'Nur Superadmins dürfen das.')
+  const d = request.data ?? {}
+
+  const record = await auth.getUser(caller.uid)
+  const snap = await db.doc(`users/${caller.uid}`).get()
+  const oldUsername = String(snap.data()?.username ?? record.email?.split('@')[0] ?? '')
+
+  const displayName = text(d.displayName, 'Name', 2, 80)
+  const username = parseUsername(d.username)
+  const contactEmail = parseContactEmail(d.contactEmail)
+  const usernameChanged = username !== oldUsername
+
+  if (usernameChanged) {
+    try {
+      await auth.updateUser(caller.uid, { email: usernameToEmail(username), displayName })
+    } catch (e: any) {
+      if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'Dieser Benutzername ist bereits vergeben.')
+      throw new HttpsError('internal', 'Benutzername konnte nicht geändert werden.')
+    }
+  } else {
+    await auth.updateUser(caller.uid, { displayName })
+  }
+
+  await db.doc(`users/${caller.uid}`).set({
+    username, displayName, contactEmail,
+    updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid
+  }, { merge: true })
+
+  if (usernameChanged) await auth.revokeRefreshTokens(caller.uid)
+
+  await audit(caller, 'user.updateOwn', caller.uid,
+    usernameChanged ? `Eigenes Konto geändert (Benutzername „${oldUsername}“ → „${username}“)` : 'Eigenes Konto geändert (Name/E-Mail)')
+  return { success: true, usernameChanged }
 })

@@ -1,10 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { collection, limit, orderBy, query } from 'firebase/firestore'
-import { auth, db } from '../firebase'
+import { auth, callFn, db } from '../firebase'
+import { useAuth } from '../auth'
 import { useLiveQuery } from '../hooks'
 import { isSuperadmin, type Session } from '../permissions'
-import { formatDate } from '../lib/username'
+import { formatDate, normalizeUsername, USERNAME_RE } from '../lib/username'
 import { roleNames, type AuditLog, type SystemRole, type UserProfile } from '../types'
 import { DemoBanner, ErrorBox, Field, useToast } from '../components/ui'
 
@@ -69,6 +70,65 @@ function PasswordPanel({ session }: { session: Session }) {
   )
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/** Nur Superadmin: eigenen Benutzernamen, Namen und hinterlegte E-Mail ändern. */
+function AccountPanel({ session }: { session: Session }) {
+  const toast = useToast()
+  const { refresh, logout } = useAuth()
+  const [username, setUsername] = useState(session.username)
+  const [displayName, setDisplayName] = useState(session.displayName)
+  const [email, setEmail] = useState(session.contactEmail)
+  const [current, setCurrent] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (session.demo || !auth?.currentUser?.email) return
+    const uname = normalizeUsername(username)
+    const mail = email.trim().toLowerCase()
+    if (displayName.trim().length < 2) { setErr('Bitte einen Namen eingeben.'); return }
+    if (!USERNAME_RE.test(uname)) { setErr('Benutzername: 3–32 Zeichen, nur a–z, 0–9, Punkt, Unterstrich, Bindestrich.'); return }
+    if (mail && !EMAIL_RE.test(mail)) { setErr('Bitte eine gültige E-Mail-Adresse eingeben.'); return }
+    if (!current) { setErr('Zur Bestätigung bitte das aktuelle Passwort eingeben.'); return }
+    setBusy(true); setErr('')
+    try {
+      const user = auth.currentUser
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, current))
+      const res = await callFn<{ usernameChanged: boolean }>('updateOwnAccount', { username: uname, displayName: displayName.trim(), contactEmail: mail })
+      setCurrent('')
+      if (res.usernameChanged) {
+        toast('Benutzername geändert. Bitte mit dem neuen Benutzernamen neu anmelden.')
+        await logout()
+      } else {
+        await refresh()
+        toast('Kontodaten gespeichert.')
+      }
+    } catch (e) {
+      const code = (e as { code?: string }).code
+      setErr(code ? passwordError(code) : (e as Error).message)
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <section className="panel">
+      <div className="panel-head"><div><span className="eyebrow">NUR SUPERADMIN</span><h2>Kontodaten ändern</h2></div></div>
+      <form className="form-grid" onSubmit={submit} style={{ maxWidth: 460, marginTop: 14 }}>
+        <Field label="Name"><input value={displayName} onChange={e => setDisplayName(e.target.value)} disabled={session.demo} /></Field>
+        <Field label="Benutzername (für die Anmeldung)"><input value={username} onChange={e => setUsername(e.target.value)} autoCapitalize="none" disabled={session.demo} /></Field>
+        <Field label="Hinterlegte E-Mail-Adresse (optional)"><input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@firma.de" disabled={session.demo} /></Field>
+        <Field label="Aktuelles Passwort (zur Bestätigung)"><input type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} disabled={session.demo} /></Field>
+        <p className="muted full-row">Die E-Mail dient nur als hinterlegte Kontaktadresse. Angemeldet wird weiterhin mit dem Benutzernamen. Nach einer Änderung des Benutzernamens musst du dich neu anmelden.</p>
+        <div className="full-row"><ErrorBox message={err} /></div>
+        <div className="form-actions full-row">
+          <button type="submit" className="primary" disabled={busy || session.demo}>{busy ? 'Speichert …' : 'Speichern'}</button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
 /** Nur Superadmin: Überblick über Konten nach Rolle. */
 function AccountsPanel({ session }: { session: Session }) {
   const users = useLiveQuery<UserProfile>(
@@ -127,9 +187,10 @@ export default function Settings({ session }: { session: Session }) {
       {session.demo && <DemoBanner />}
       <div className="welcome-row">
         <div><span className="eyebrow">KONTO</span><h1>Einstellungen<span className="title-dot">.</span></h1>
-          <p>{superadmin ? 'Dein Konto, Konten-Übersicht und Audit-Protokoll.' : 'Verwalte hier dein Passwort.'}</p></div>
+          <p>{superadmin ? 'Deine Kontodaten, Passwort, Konten-Übersicht und Audit-Protokoll.' : 'Verwalte hier dein Passwort.'}</p></div>
       </div>
       <div style={{ display: 'grid', gap: 15 }}>
+        {superadmin && <AccountPanel session={session} />}
         <PasswordPanel session={session} />
         {superadmin && <AccountsPanel session={session} />}
         {superadmin && <AuditPanel session={session} />}

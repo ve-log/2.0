@@ -28,6 +28,7 @@ export interface UserProfile {
   uid: string
   username: string
   displayName: string
+  contactEmail?: string
   department: Department
   jobTitle: string
   role: SystemRole

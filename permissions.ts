@@ -4,6 +4,7 @@ export interface Session {
   uid: string
   username: string
   displayName: string
+  contactEmail: string
   department: string
   jobTitle: string
   role: SystemRole

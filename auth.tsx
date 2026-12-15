@@ -14,6 +14,7 @@ interface AuthState {
   notice: string
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  refresh: () => Promise<void>
   startDemo: () => void
 }
 
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           permissions,
           username: String(profile.username ?? user.email?.split('@')[0] ?? ''),
           displayName: String(profile.displayName ?? user.displayName ?? 'Benutzer'),
+          contactEmail: String(profile.contactEmail ?? ''),
           department: String(profile.department ?? ''),
           jobTitle: String(profile.jobTitle ?? '')
         })
@@ -102,8 +104,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null)
       setStatus('signedOut')
     },
+    async refresh() {
+      if (!db || !auth?.currentUser) return
+      const snap = await getDoc(doc(db, 'users', auth.currentUser.uid))
+      if (!snap.exists()) return
+      const p = snap.data()
+      setSession(s => s && ({
+        ...s,
+        username: String(p.username ?? s.username),
+        displayName: String(p.displayName ?? s.displayName),
+        contactEmail: String(p.contactEmail ?? '')
+      }))
+    },
     startDemo() {
-      setSession({ uid: 'demo', username: 'demo', displayName: 'Demo-Administrator', department: 'Büro',
+      setSession({ uid: 'demo', username: 'demo', displayName: 'Demo-Administrator', contactEmail: '', department: 'Büro',
         jobTitle: 'Vorschau', role: 'superadmin', permissions: [], demo: true })
       setStatus('ready')
     }

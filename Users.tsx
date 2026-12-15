@@ -37,12 +37,13 @@ export default function Users({ session }: { session: Session }) {
       <section className="panel table-panel">
         {loading ? <p className="muted">Lädt …</p> : data.length === 0 ? <p className="muted">Noch keine Benutzer.</p> : (
           <table className="table">
-            <thead><tr><th>Name</th><th>Benutzername</th><th>Abteilung / Funktion</th><th>Rolle</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Name</th><th>Benutzername</th><th>E-Mail</th><th>Abteilung / Funktion</th><th>Rolle</th><th>Status</th><th /></tr></thead>
             <tbody>
               {data.map(u => (
                 <tr key={u.uid} className={u.active ? '' : 'inactive'}>
                   <td><b>{u.displayName}</b></td>
                   <td>{u.username}</td>
+                  <td>{u.contactEmail || '–'}</td>
                   <td>{u.department} · {u.jobTitle}</td>
                   <td><span className="role-tag">{roleNames[u.role]}</span></td>
                   <td>{u.active ? 'Aktiv' : 'Gesperrt'}</td>
@@ -84,6 +85,7 @@ function UserForm({ session, user, onClose }: { session: Session; user?: UserPro
   const toast = useToast()
   const [username, setUsername] = useState(user?.username ?? '')
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
+  const [contactEmail, setContactEmail] = useState(user?.contactEmail ?? '')
   const [jobTitle, setJobTitle] = useState(user?.jobTitle ?? '')
   const [department, setDepartment] = useState<Department>(user?.department ?? 'Werkstatt')
   const [role, setRole] = useState<SystemRole>(user?.role ?? 'employee')
@@ -102,8 +104,8 @@ function UserForm({ session, user, onClose }: { session: Session; user?: UserPro
     if (!user && password.length < 10) { setErr('Passwort: mindestens 10 Zeichen.'); return }
     setBusy(true); setErr('')
     try {
-      if (user) await callFn('updateUser', { uid: user.uid, displayName, jobTitle, department, role, permissions })
-      else { await callFn('createUser', { username: uname, password, displayName, jobTitle, department, role, permissions }); setCreated(true); return }
+      if (user) await callFn('updateUser', { uid: user.uid, displayName, contactEmail, jobTitle, department, role, permissions })
+      else { await callFn('createUser', { username: uname, password, displayName, contactEmail, jobTitle, department, role, permissions }); setCreated(true); return }
       toast('Benutzer gespeichert. Änderungen gelten ab der nächsten Anmeldung.')
       onClose()
     } catch (e) { setErr((e as Error).message) }
@@ -125,6 +127,7 @@ function UserForm({ session, user, onClose }: { session: Session; user?: UserPro
       <form className="form-grid" onSubmit={submit}>
         <Field label="Name *"><input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Vorname Nachname" autoFocus /></Field>
         <Field label="Benutzername *"><input value={username} onChange={e => setUsername(e.target.value)} disabled={!!user} placeholder="vorname.nachname" autoCapitalize="none" /></Field>
+        <Field label="E-Mail (optional)"><input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="name@firma.de" /></Field>
         <Field label="Funktion *"><input value={jobTitle} onChange={e => setJobTitle(e.target.value)} placeholder="z. B. Werkstattmeister" /></Field>
         <Field label="Abteilung">
           <select value={department} onChange={e => setDepartment(e.target.value as Department)}>{DEPARTMENTS.map(d => <option key={d}>{d}</option>)}</select>
