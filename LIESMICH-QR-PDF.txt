@@ -1,0 +1,12 @@
+VE-Log: Übergabe-Protokoll (PDF) mit QR-Code + Foto-Upload
+==========================================================
+1. Alle Dateien dieses Ordners in dein Repository kopieren (gleiche Pfade, vorhandene überschreiben).
+2. npm install   (neu: jspdf, qrcode)  -> danach package.json + package-lock.json committen
+3. Firebase-Regeln veröffentlichen (WICHTIG, sonst funktioniert der Upload nicht):
+     firebase deploy --only firestore:rules,storage
+4. Pushen -> GitHub Pages baut neu.
+
+Ablauf: Vermietungen -> "Neu vermieten" -> Daten eintragen -> "Speichern & PDF erstellen".
+Das PDF wird heruntergeladen, der QR-Code führt zu  https://ve-log.github.io/2.0/#/upload/<geheimer-token>
+(Handy: Foto aufnehmen oder aus Galerie, kein Login nötig). Fotos sehen Mitarbeiter in der Liste über das Bild-Symbol.
+Firmenadresse im PDF: src/lib/protocol.ts (COMPANY).

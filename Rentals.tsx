@@ -1,12 +1,16 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Plus, RotateCcw, Search, Truck } from 'lucide-react'
-import { collection, doc, limit, orderBy, query, runTransaction, serverTimestamp } from 'firebase/firestore'
-import { db } from '../firebase'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { FileDown, Images, Plus, RotateCcw, Search, Truck } from 'lucide-react'
+import { collection, doc, limit, orderBy, query, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { getDownloadURL, listAll, ref } from 'firebase/storage'
+import QRCode from 'qrcode'
+import { db, storage } from '../firebase'
 import { useLiveQuery } from '../hooks'
 import { can, type Session } from '../permissions'
 import { formatDate } from '../lib/username'
 import type { Machine, Rental } from '../types'
 import { DemoBanner, ErrorBox, Field, Modal, useToast } from '../components/ui'
+import { CHECK_GROUPS, OPTIONS, defaultValues, newUploadToken, uploadUrl } from '../lib/protocol'
+import { downloadHandoverPdf } from '../lib/pdf'
 
 const today = () => {
   const d = new Date()
@@ -24,6 +28,20 @@ export default function Rentals({ session }: { session: Session }) {
   const [tab, setTab] = useState<'active' | 'returned' | 'all'>('active')
   const [creating, setCreating] = useState(false)
   const [returning, setReturning] = useState<Rental | null>(null)
+  const [photos, setPhotos] = useState<Rental | null>(null)
+  const toast = useToast()
+
+  async function pdfFor(r: Rental) {
+    try {
+      let rental = r
+      if (!r.uploadToken && db) {   // ältere Vermietung ohne Upload-Link: Token nachträglich anlegen
+        const uploadToken = newUploadToken()
+        await updateDoc(doc(db, 'rentals', r.id), { uploadToken })
+        rental = { ...r, uploadToken }
+      }
+      await downloadHandoverPdf(rental)
+    } catch (e) { toast((e as Error).message || 'PDF konnte nicht erstellt werden.', 'err') }
+  }
 
   const rows = useMemo(() => data.filter(r => tab === 'all' || r.status === tab), [data, tab])
   const activeCount = data.filter(r => r.status === 'active').length
@@ -62,6 +80,8 @@ export default function Rentals({ session }: { session: Session }) {
                   <td>{day(r.startDate)} – {day(r.plannedEnd)}{r.status === 'returned' && r.returnedAt && <><br /><small className="muted">zurück: {formatDate(r.returnedAt)}</small></>}</td>
                   <td><span className={`status ${r.status === 'active' ? 'rented' : 'available'}`}>{r.status === 'active' ? 'Vermietet' : 'Zurückgegeben'}</span></td>
                   <td className="row-actions">
+                    <button className="icon-btn" title="Übergabe-Protokoll (PDF)" onClick={() => void pdfFor(r)}><FileDown size={16} /></button>
+                    {r.uploadToken && <button className="icon-btn" title="Fotos ansehen" onClick={() => setPhotos(r)}><Images size={16} /></button>}
                     {canReturn && r.status === 'active' && <button className="icon-btn" title="Zurücknehmen" onClick={() => setReturning(r)}><RotateCcw size={16} /></button>}
                   </td>
                 </tr>
@@ -72,6 +92,7 @@ export default function Rentals({ session }: { session: Session }) {
       </section>
 
       {creating && <RentalForm session={session} onClose={() => setCreating(false)} />}
+      {photos && <PhotosDialog rental={photos} onClose={() => setPhotos(null)} />}
       {returning && <ReturnDialog session={session} rental={returning} onClose={() => setReturning(null)} />}
     </>
   )
@@ -87,6 +108,19 @@ function RentalForm({ session, onClose }: { session: Session; onClose: () => voi
   const [startDate, setStartDate] = useState(today())
   const [plannedEnd, setPlannedEnd] = useState('')
   const [note, setNote] = useState('')
+  const [contractNo, setContractNo] = useState('')
+  const [customerNumber, setCustomerNumber] = useState('')
+  const [contactPerson, setContactPerson] = useState('')
+  const [customerAddress, setCustomerAddress] = useState('')
+  const [site, setSite] = useState('')
+  const [orderRef, setOrderRef] = useState('')
+  const [hours, setHours] = useState('')
+  const [serviceDue, setServiceDue] = useState('')
+  const [fuelFull, setFuelFull] = useState('Ja')
+  const [checks, setChecks] = useState(() => defaultValues('checks'))
+  const [accessories, setAccessories] = useState(() => defaultValues('accessories'))
+  const [preDamages, setPreDamages] = useState('')
+  const [saved, setSaved] = useState<Rental | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -106,26 +140,42 @@ function RentalForm({ session, onClose }: { session: Session; onClose: () => voi
     const firestore = db
     setBusy(true); setErr('')
     try {
+      const rref = doc(collection(firestore, 'rentals'))
+      const uploadToken = newUploadToken()
+      const extra = {
+        contractNumber: contractNo.trim(), customerNumber: customerNumber.trim(), contactPerson: contactPerson.trim(),
+        customerAddress: customerAddress.trim(), site: site.trim(), orderRef: orderRef.trim(),
+        serialNumber: chosen.serialNumber ?? '', hours: hours.trim(), serviceDueHours: serviceDue.trim(), fuelFull,
+        checks, accessories, preDamages: preDamages.trim(), uploadToken
+      }
       await runTransaction(firestore, async tx => {
         const mref = doc(firestore, 'machines', chosen.id)
         const snap = await tx.get(mref)
         if (!snap.exists() || snap.data().status !== 'available') throw new Error('NOT_AVAILABLE')
         tx.update(mref, { status: 'rented', updatedAt: serverTimestamp(), updatedBy: session.uid })
-        tx.set(doc(collection(firestore, 'rentals')), {
+        tx.set(rref, {
           machineId: chosen.id, machineName: chosen.name, inventoryNumber: chosen.inventoryNumber,
           customerName: customerName.trim(), customerPhone: customerPhone.trim(),
           startDate, plannedEnd, note: note.trim(), status: 'active',
-          createdAt: serverTimestamp(), createdBy: session.uid, createdByName: session.displayName
+          createdAt: serverTimestamp(), createdBy: session.uid, createdByName: session.displayName, ...extra
         })
       })
+      const rental: Rental = {
+        id: rref.id, machineId: chosen.id, machineName: chosen.name, inventoryNumber: chosen.inventoryNumber,
+        customerName: customerName.trim(), customerPhone: customerPhone.trim(), startDate, plannedEnd, note: note.trim(),
+        status: 'active', createdBy: session.uid, createdByName: session.displayName, ...extra
+      }
       toast(`${chosen.name} wurde vermietet.`)
-      onClose()
+      setSaved(rental)
+      void downloadHandoverPdf(rental).catch(() => toast('PDF konnte nicht erstellt werden – bitte in der Liste erneut öffnen.', 'err'))
     } catch (e) {
       setErr((e as Error).message === 'NOT_AVAILABLE'
         ? 'Diese Maschine ist inzwischen nicht mehr verfügbar. Bitte eine andere wählen.'
         : 'Speichern fehlgeschlagen. Berechtigung oder Eingaben prüfen.')
     } finally { setBusy(false) }
   }
+
+  if (saved) return <SavedDialog rental={saved} onClose={onClose} />
 
   return (
     <Modal title="Neu vermieten" onClose={onClose}>
@@ -146,11 +196,43 @@ function RentalForm({ session, onClose }: { session: Session; onClose: () => voi
         <Field label="Telefon"><input value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} maxLength={40} /></Field>
         <Field label="Von *"><input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} /></Field>
         <Field label="Bis (geplant)"><input type="date" value={plannedEnd} min={startDate} onChange={e => setPlannedEnd(e.target.value)} /></Field>
+        <Field label="Mietvertrag-Nr."><input value={contractNo} onChange={e => setContractNo(e.target.value)} maxLength={40} placeholder="leer = automatisch" /></Field>
+        <Field label="Bestellreferenz"><input value={orderRef} onChange={e => setOrderRef(e.target.value)} maxLength={60} /></Field>
+        <Field label="Kundennummer"><input value={customerNumber} onChange={e => setCustomerNumber(e.target.value)} maxLength={40} /></Field>
+        <Field label="Ansprechpartner Kunde"><input value={contactPerson} onChange={e => setContactPerson(e.target.value)} maxLength={80} /></Field>
+        <div className="full-row"><Field label="Kundenadresse"><textarea rows={2} value={customerAddress} onChange={e => setCustomerAddress(e.target.value)} maxLength={200} /></Field></div>
+        <div className="full-row"><Field label="Baustelle"><textarea rows={2} value={site} onChange={e => setSite(e.target.value)} maxLength={200} placeholder="Adresse der Baustelle" /></Field></div>
+
+        <div className="full-row section-title">Betriebsstände</div>
+        <Field label="Betriebsstunden"><input value={hours} onChange={e => setHours(e.target.value)} maxLength={20} inputMode="decimal" /></Field>
+        <Field label="Wartung fällig bei Std"><input value={serviceDue} onChange={e => setServiceDue(e.target.value)} maxLength={20} inputMode="decimal" /></Field>
+        <Field label="Kraftstofftank voll?">
+          <select value={fuelFull} onChange={e => setFuelFull(e.target.value)}><option>Ja</option><option>Nein</option></select>
+        </Field>
+
+        {CHECK_GROUPS.map(g => (
+          <div className="full-row" key={g.title}>
+            <div className="section-title" style={{ marginBottom: 8 }}>{g.title}</div>
+            <div className="check-grid">
+              {g.items.map(i => {
+                const vals = g.id === 'checks' ? checks : accessories
+                const set = g.id === 'checks' ? setChecks : setAccessories
+                return (
+                  <Field key={i.key} label={i.label}>
+                    <select value={vals[i.key]} onChange={e => set(v => ({ ...v, [i.key]: e.target.value }))}>
+                      {OPTIONS[i.kind].map(o => <option key={o}>{o}</option>)}
+                    </select>
+                  </Field>)
+              })}
+            </div>
+          </div>
+        ))}
+        <div className="full-row"><Field label="Vorschäden (Beschreibung, Fotos folgen über den QR-Code)"><textarea rows={3} value={preDamages} onChange={e => setPreDamages(e.target.value)} maxLength={1000} placeholder="z. B. Kabine / Tür: Kratzer links" /></Field></div>
         <div className="full-row"><Field label="Notiz"><input value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="z. B. Lieferung auf Baustelle" /></Field></div>
         <div className="full-row"><ErrorBox message={err} /></div>
         <div className="form-actions full-row">
           <button type="button" className="secondary" onClick={onClose}>Abbrechen</button>
-          <button type="submit" className="primary" disabled={busy || !chosen}>{busy ? 'Speichert …' : 'Vermieten'}</button>
+          <button type="submit" className="primary" disabled={busy || !chosen}>{busy ? 'Speichert …' : 'Speichern & PDF erstellen'}</button>
         </div>
       </form>
     </Modal>
@@ -191,6 +273,46 @@ function ReturnDialog({ session, rental, onClose }: { session: Session; rental: 
         <button className="secondary" onClick={onClose}>Abbrechen</button>
         <button className="primary" onClick={() => void confirm()} disabled={busy}>{busy ? 'Bucht …' : 'Zurücknehmen'}</button>
       </div>
+    </Modal>
+  )
+}
+
+function SavedDialog({ rental, onClose }: { rental: Rental; onClose: () => void }) {
+  const toast = useToast()
+  const link = uploadUrl(rental.uploadToken ?? '')
+  const [qr, setQr] = useState('')
+  useEffect(() => { void QRCode.toDataURL(link, { margin: 1, width: 360 }).then(setQr) }, [link])
+  return (
+    <Modal title="Vermietung gespeichert" onClose={onClose}>
+      <p>Das Übergabe-Protokoll wurde als PDF heruntergeladen. Der QR-Code darin führt zur Foto-Upload-Seite dieser Maschine.</p>
+      {qr && <img className="qr-preview" src={qr} alt="QR-Code Foto-Upload" />}
+      <div className="link-box">{link}</div>
+      <div className="form-actions">
+        <button className="secondary" onClick={() => void navigator.clipboard.writeText(link).then(() => toast('Link kopiert.'))}>Link kopieren</button>
+        <button className="secondary" onClick={() => void downloadHandoverPdf(rental)}>PDF erneut laden</button>
+        <button className="primary" onClick={onClose}>Fertig</button>
+      </div>
+    </Modal>
+  )
+}
+
+function PhotosDialog({ rental, onClose }: { rental: Rental; onClose: () => void }) {
+  const [urls, setUrls] = useState<string[] | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    if (!storage || !rental.uploadToken) return
+    const st = storage
+    listAll(ref(st, `rentalPhotos/${rental.uploadToken}`))
+      .then(res => Promise.all(res.items.sort((a, b) => a.name.localeCompare(b.name)).map(i => getDownloadURL(i))))
+      .then(setUrls)
+      .catch(() => { setErr('Fotos konnten nicht geladen werden (Berechtigung?).'); setUrls([]) })
+  }, [rental.uploadToken])
+  return (
+    <Modal title={`Fotos – ${rental.machineName}`} onClose={onClose}>
+      <ErrorBox message={err} />
+      {urls === null ? <p className="muted">Lädt …</p>
+        : urls.length === 0 ? <p className="muted">Noch keine Fotos hochgeladen.</p>
+        : <div className="photo-grid">{urls.map(u => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" loading="lazy" /></a>)}</div>}
     </Modal>
   )
 }

@@ -26,6 +26,17 @@ service firebase.storage {
       allow delete: if can('documents.delete');
     }
 
+    // Foto-Upload per QR-Code (ohne Login). Der Token im Pfad ist das Geheimnis (nicht erratbar).
+    // Öffentlich nur ANLEGEN von Bildern <= 15 MB – kein Lesen, Auflisten, Überschreiben oder Löschen.
+    // Ansehen: angemeldete Mitarbeiter mit Vermietungs-/Dokumentenrecht.
+    match /rentalPhotos/{token}/{file} {
+      allow create: if token.size() >= 20 && token.size() <= 64
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow read: if can('rentals.view') || can('documents.view');
+      allow delete: if can('documents.delete') || isAdmin();
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

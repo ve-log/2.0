@@ -64,6 +64,21 @@ export interface Rental {
   createdBy: string
   createdByName?: string
   returnedAt?: Timestamp | null
+  // Übergabe-Protokoll
+  contractNumber?: string
+  customerNumber?: string
+  contactPerson?: string
+  customerAddress?: string
+  site?: string            // Baustelle
+  orderRef?: string
+  serialNumber?: string
+  hours?: string
+  serviceDueHours?: string
+  fuelFull?: string
+  checks?: Record<string, string>
+  accessories?: Record<string, string>
+  preDamages?: string
+  uploadToken?: string     // geheimer Teil des QR-Links
 }
 
 export interface AuditLog {

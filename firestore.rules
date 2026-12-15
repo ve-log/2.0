@@ -91,7 +91,10 @@ service cloud.firestore {
     function validRental(d) {
       return d.keys().hasAll(['machineId', 'machineName', 'inventoryNumber', 'customerName', 'startDate', 'status', 'createdAt', 'createdBy'])
         && d.keys().hasOnly(['machineId', 'machineName', 'inventoryNumber', 'customerName', 'customerPhone',
-                             'startDate', 'plannedEnd', 'note', 'status', 'createdAt', 'createdBy', 'createdByName'])
+                             'startDate', 'plannedEnd', 'note', 'status', 'createdAt', 'createdBy', 'createdByName',
+                             'contractNumber', 'customerNumber', 'contactPerson', 'customerAddress', 'site', 'orderRef',
+                             'serialNumber', 'hours', 'serviceDueHours', 'fuelFull', 'checks', 'accessories',
+                             'preDamages', 'uploadToken'])
         && str(d, 'machineId', 1, 128)
         && str(d, 'machineName', 1, 120)
         && str(d, 'inventoryNumber', 1, 40)
@@ -101,6 +104,20 @@ service cloud.firestore {
         && optStr(d, 'plannedEnd', 10)
         && optStr(d, 'note', 500)
         && optStr(d, 'createdByName', 120)
+        && optStr(d, 'contractNumber', 40)
+        && optStr(d, 'customerNumber', 40)
+        && optStr(d, 'contactPerson', 80)
+        && optStr(d, 'customerAddress', 200)
+        && optStr(d, 'site', 200)
+        && optStr(d, 'orderRef', 60)
+        && optStr(d, 'serialNumber', 80)
+        && optStr(d, 'hours', 20)
+        && optStr(d, 'serviceDueHours', 20)
+        && optStr(d, 'fuelFull', 10)
+        && optStr(d, 'preDamages', 1000)
+        && (!('uploadToken' in d) || (d.uploadToken is string && d.uploadToken.size() >= 20 && d.uploadToken.size() <= 64))
+        && (!('checks' in d) || (d.checks is map && d.checks.size() <= 40))
+        && (!('accessories' in d) || (d.accessories is map && d.accessories.size() <= 40))
         && d.status == 'active'
         && d.createdAt == request.time
         && d.createdBy == request.auth.uid;
