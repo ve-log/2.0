@@ -1,7 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Archive, Pencil, Plus, RotateCcw, Search } from 'lucide-react'
-import { addDoc, collection, doc, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore'
-import { db } from '../firebase'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Archive, Images, Pencil, Plus, RotateCcw, Search } from 'lucide-react'
+import { addDoc, collection, doc, getDocs, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
+import { getDownloadURL, listAll, ref } from 'firebase/storage'
+import { db, storage } from '../firebase'
 import { useLiveQuery } from '../hooks'
 import { can, type Session } from '../permissions'
 import { statusNames, type Machine, type MachineStatus } from '../types'
@@ -19,6 +20,7 @@ export default function Machines({ session }: { session: Session }) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | MachineStatus>('all')
   const [editing, setEditing] = useState<Machine | 'new' | null>(null)
+  const [photoMachine, setPhotoMachine] = useState<Machine | null>(null)
 
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase()
@@ -67,6 +69,7 @@ export default function Machines({ session }: { session: Session }) {
                   <td>{m.serialNumber || '–'}</td>
                   <td><span className={`status ${m.status}`}>{statusNames[m.status]}</span></td>
                   <td className="row-actions">
+                    {can(session, 'rentals.view') && <button className="icon-btn" title="Alle Vermietungsfotos dieser Maschine" onClick={() => setPhotoMachine(m)}><Images size={16} /></button>}
                     {can(session, 'machines.edit') && <button className="icon-btn" title="Bearbeiten" onClick={() => setEditing(m)}><Pencil size={16} /></button>}
                     {can(session, 'machines.archive') && (m.status === 'archived'
                       ? <button className="icon-btn" title="Wiederherstellen" onClick={() => void setStatus(m, 'available')}><RotateCcw size={16} /></button>
@@ -80,6 +83,7 @@ export default function Machines({ session }: { session: Session }) {
       </section>
 
       {editing && <MachineForm session={session} machine={editing === 'new' ? null : editing} existing={data} onClose={() => setEditing(null)} />}
+      {photoMachine && <MachinePhotosDialog machine={photoMachine} onClose={() => setPhotoMachine(null)} />}
     </>
   )
 }
@@ -133,6 +137,41 @@ function MachineForm({ session, machine, existing, onClose }: { session: Session
           <button type="submit" className="primary" disabled={busy}>{busy ? 'Speichert …' : 'Speichern'}</button>
         </div>
       </form>
+    </Modal>
+  )
+}
+
+
+function MachinePhotosDialog({ machine, onClose }: { machine: Machine; onClose: () => void }) {
+  const [items, setItems] = useState<{ url: string; rentalLabel: string }[] | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      if (!db || !storage) { setErr('Firebase ist nicht eingerichtet.'); setItems([]); return }
+      try {
+        const snap = await getDocs(query(collection(db, 'rentals'), where('machineId', '==', machine.id)))
+        const rentals = snap.docs.map(d => ({ id: d.id, ...d.data() as { uploadToken?: string; startDate?: string; customerName?: string } }))
+        const groups = await Promise.all(rentals.filter(r => r.uploadToken).map(async rental => {
+          const result = await listAll(ref(storage!, `rentalPhotos/${rental.uploadToken}`))
+          const urls = await Promise.all(result.items.map(async file => ({ url: await getDownloadURL(file), rentalLabel: `${rental.startDate ?? ''} · ${rental.customerName ?? 'Vermietung'}` })))
+          return urls
+        }))
+        if (!cancelled) setItems(groups.flat())
+      } catch (e) {
+        if (!cancelled) { setErr((e as { code?: string })?.code === 'permission-denied' ? 'Keine Berechtigung, die Vermietungsfotos zu lesen.' : 'Fotos konnten nicht geladen werden. Bitte Firebase-Berechtigungen prüfen.'); setItems([]) }
+      }
+    }
+    void load()
+    return () => { cancelled = true }
+  }, [machine.id])
+  return (
+    <Modal title={`Maschinenfotos – ${machine.name}`} onClose={onClose}>
+      <p className="muted">Alle Fotos aus den Vermietungen dieser Maschine. Die Bilder bleiben nach der Rückgabe über die Maschinenübersicht erreichbar.</p>
+      <ErrorBox message={err} />
+      {items === null ? <p className="muted">Fotos werden geladen …</p>
+        : items.length === 0 ? <p className="muted">Für diese Maschine wurden noch keine Fotos hochgeladen.</p>
+        : <div className="photo-grid">{items.map((item, i) => <a key={`${item.url}-${i}`} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.rentalLabel} loading="lazy" /><small>{item.rentalLabel}</small></a>)}</div>}
     </Modal>
   )
 }

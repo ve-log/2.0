@@ -1,18 +1,16 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-
-    // Foto-Upload per QR-Code (ohne Login). Der Token im Pfad ist das Geheimnis.
-    // Öffentlich nur ANLEGEN von Bildern bis 15 MB. Ansehen nur für angemeldete Benutzer.
-    match /rentalPhotos/{token}/{file} {
-      allow create: if token.size() >= 20 && token.size() <= 64
-        && request.resource.size < 15 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+    // QR-Code enthält einen nicht erratbaren Token. Ohne Anmeldung nur neue Bilder hochladen.
+    match /rentalPhotos/{token}/{fileName} {
+      allow create: if token.matches('^[a-z0-9]{20,64}$')
+        && request.resource.size > 0
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      // Fotos bleiben privat und können nur nach Anmeldung in VE-Log angesehen werden.
       allow read: if request.auth != null;
+      allow update, delete: if false;
     }
-
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
+    match /{allPaths=**} { allow read, write: if false; }
   }
 }

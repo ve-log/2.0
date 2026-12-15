@@ -1,0 +1,25 @@
+VE-LOG – FOTOUPLOAD PER QR-CODE
+================================
+
+WICHTIG: Diese Projektversion verwendet für die eigentliche VE-Log-Anwendung Firebase Authentication + Cloud Firestore + Firebase Storage. Die separat bereitgestellten Realtime-Database-Regeln werden dadurch NICHT ersetzt oder verändert.
+
+1) Projekt entpacken und im Projektordner eine .env-Datei aus .env.example anlegen. Firebase-Web-Konfiguration eintragen (VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID).
+2) npm install (im Hauptordner) und zusätzlich in functions/ npm install
+3) npm run build
+4) Firebase CLI installieren/anmelden und Projekt wählen: firebase use baumaschinenvermietung-fcd94
+5) Storage-Regeln veröffentlichen: firebase deploy --only storage
+   Cloud Functions (falls Benutzerverwaltung/Serveraktionen genutzt werden): firebase deploy --only functions
+6) Firestore-Regeln bei Bedarf separat veröffentlichen: firebase deploy --only firestore:rules
+7) GitHub Pages neu bauen/deployen. Die QR-Adresse muss auf die tatsächlich veröffentlichte VE-Log-Seite zeigen.
+
+FEHLERHILFE
+- storage/unauthorized: Storage-Regeln wurden nicht deployed oder falsches Firebase-Projekt gewählt.
+- bucket-not-found: VITE_FIREBASE_STORAGE_BUCKET stimmt nicht mit dem Firebase Storage-Bucket überein oder Storage ist nicht eingerichtet.
+- HEIC/HEIF: Nicht jeder Android-/Browser-Mix kann HEIC dekodieren. In diesem Fall das Foto in der Galerie als JPEG/JPG exportieren/teilen.
+- Bilder ansehen: In VE-Log unter Vermietungen beim passenden Eintrag auf das Bild-Symbol klicken. Die Galerie liest rentalPhotos/<QR-Token> aus Storage.
+
+SICHERHEIT
+Der QR-Token ist ein geheimes Upload-Token. Wer den QR-Code besitzt, kann Fotos zu dieser Vermietung hochladen. Der Upload ist absichtlich ohne Login möglich. Das Lesen der Fotos erfordert eine Anmeldung. Token nicht öffentlich weitergeben.
+
+HINWEIS ZUR MASCHINENAKTE
+Fotos erscheinen in der Fotoansicht der jeweiligen Vermietung UND dauerhaft in der Maschinenübersicht über das Bild-Symbol der Maschine. Die Maschinenansicht sammelt dazu die Foto-Uploads aller Vermietungen mit derselben machineId.
