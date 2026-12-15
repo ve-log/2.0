@@ -276,7 +276,7 @@ async function photos(r){
 function uploadPage(tok){
   ['auth','app','pending'].forEach(x=>{const e=document.getElementById(x);if(e)e.classList.add('hide')});
   const w=document.createElement('div');
-  w.innerHTML='<style>.upw{min-height:100vh;display:grid;place-items:center;padding:20px;background:#f5f5f6;font-family:system-ui,sans-serif}.upc{width:min(420px,100%);background:#fff;border-radius:14px;padding:26px;display:grid;gap:12px;box-shadow:0 4px 24px #0001}.upc h1{margin:0;font-size:22px}.upc p{margin:0;font-size:14px;color:#555}.upc button{height:54px;font-size:16px;border-radius:10px;border:1px solid #7b2e2d;cursor:pointer}.upc .p{background:#7b2e2d;color:#fff}.upc .s{background:#fff;color:#7b2e2d}.upc .ok{color:#2e7d5b;font-weight:600}.upc .er{color:#b3261e}</style><div class="upw"><div class="upc"><img src="logo.png" alt="" style="height:38px;justify-self:start"><h1>Fotodokumentation</h1><p>Fotos zu dieser Maschine hochladen (Vorschäden, Zustand, Schäden bei Rückgabe).</p><input id="u1" type="file" accept="image/*" capture="environment" hidden><input id="u2" type="file" accept="image/*" multiple hidden><button class="p" id="b1">Foto aufnehmen</button><button class="s" id="b2">Aus Galerie wählen</button><p id="us"></p></div></div>';
+  w.innerHTML='<style>.upw{min-height:100vh;display:grid;place-items:center;padding:20px;background:#f5f5f6;font-family:system-ui,sans-serif}.upc{width:min(420px,100%);background:#fff;border-radius:14px;padding:26px;display:grid;gap:12px;box-shadow:0 4px 24px #0001}.upc h1{margin:0;font-size:22px}.upc p{margin:0;font-size:14px;color:#555}.upc button{height:54px;font-size:16px;border-radius:10px;border:1px solid #7b2e2d;cursor:pointer}.upc .p{background:#7b2e2d;color:#fff}.upc .s{background:#fff;color:#7b2e2d}.upc .ok{color:#2e7d5b;font-weight:600}.upc .er{color:#b3261e}</style><div class="upw"><div class="upc"><img src="logo.png" alt="" style="height:38px;justify-self:start"><h1>Fotodokumentation</h1><p>Fotos zu dieser Maschine hochladen (Vorschäden, Zustand, Schäden bei Rückgabe).</p><input id="u1" type="file" accept="image/*" capture="environment" hidden><input id="u2" type="file" accept="image/*" multiple hidden><button class="p" id="b1">Foto aufnehmen</button><button class="s" id="b2">Aus Galerie wählen</button><p id="us"></p><p style="font-size:11px;color:#999">Version 2 (Datenbank)</p></div></div>';
   document.body.appendChild(w);
   const us=document.getElementById('us');
   if(!TOK_RE.test(tok)){us.className='er';us.textContent='Link ungültig – bitte den QR-Code erneut scannen.';return}
@@ -286,10 +286,10 @@ function uploadPage(tok){
   const send=async files=>{
     const L=Array.from(files||[]).filter(f=>f.type.startsWith('image/'));if(!L.length)return;
     total+=L.length;us.className='';us.textContent='Lädt hoch … '+done+'/'+total;
-    let bad=false;
+    let bad=false,why='';
     for(const f of L){try{const d=await shrink(f);
-      await db.ref('rentalPhotos/'+tok).push().set(d);done++;us.textContent='Lädt hoch … '+done+'/'+total}catch(e){bad=true}}
-    if(bad){us.className='er';us.textContent='Ein Foto konnte nicht hochgeladen werden. Bitte Verbindung prüfen und erneut versuchen.'}
+      await db.ref('rentalPhotos/'+tok).push().set(d);done++;us.textContent='Lädt hoch … '+done+'/'+total}catch(e){bad=true;why=(e&&(e.code||e.message))||String(e)}}
+    if(bad){us.className='er';us.textContent='Ein Foto konnte nicht hochgeladen werden ('+why+'). Bitte Verbindung prüfen und erneut versuchen.'}
     else{us.className='ok';us.textContent='✓ '+done+' Foto'+(done===1?'':'s')+' hochgeladen. Weitere können jederzeit folgen.'}
     document.getElementById('u1').value='';document.getElementById('u2').value='';
   };
