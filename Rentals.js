@@ -236,6 +236,24 @@ function ReturnDialog({ session, rental, onClose }) {
     const [damages, setDamages] = useState('');
     const [err, setErr] = useState('');
     const [busy, setBusy] = useState(false);
+    const [pdfBusy, setPdfBusy] = useState(false);
+    const [completed, setCompleted] = useState(null);
+    const [pdfMessage, setPdfMessage] = useState('');
+    async function createPdf(target) {
+        setPdfBusy(true);
+        setPdfMessage('');
+        try {
+            await downloadReturnPdf(target);
+            setPdfMessage('Das Rückgabe-PDF wurde erstellt. Falls der Browser den Download nicht automatisch angezeigt hat, klicke bitte auf „PDF herunterladen“.');
+            toast('Rückgabe-PDF wurde erstellt.');
+        }
+        catch (e) {
+            setPdfMessage(`Die Rückgabe ist gespeichert, aber das PDF konnte nicht automatisch erstellt werden: ${e.message || 'Unbekannter Fehler'}`);
+        }
+        finally {
+            setPdfBusy(false);
+        }
+    }
     async function confirm() {
         if (!db)
             return;
@@ -254,10 +272,11 @@ function ReturnDialog({ session, rental, onClose }) {
                 if (ms.exists() && ms.data().status === 'rented')
                     tx.update(mref, { status: 'available', updatedAt: serverTimestamp(), updatedBy: session.uid });
             });
-            const completed = { ...rental, status: 'returned', ...returnData, returnedAt: { toDate: () => returnedAt } };
-            await downloadReturnPdf(completed);
-            toast('Rückgabe gespeichert. Rückgabe-PDF mit eigenem QR-Code wurde erstellt.');
-            onClose();
+            const completedRental = { ...rental, status: 'returned', ...returnData, returnedAt: { toDate: () => returnedAt } };
+            setCompleted(completedRental);
+            // Die Rückgabe ist bereits sicher gespeichert. Ein PDF-Fehler darf sie nicht
+            // als fehlgeschlagene Rücknahme darstellen oder einen erneuten Abschluss verhindern.
+            await createPdf(completedRental);
         }
         catch (e) {
             setErr(e.message === 'DONE' ? 'Diese Vermietung wurde bereits abgeschlossen.' : (e.message || 'Rücknahme fehlgeschlagen (Berechtigung?).'));
@@ -266,16 +285,26 @@ function ReturnDialog({ session, rental, onClose }) {
             setBusy(false);
         }
     }
-    return <Modal title="Maschine zurücknehmen" onClose={onClose}>
-    <p><b>{rental.machineName}</b> ({rental.inventoryNumber}) von <b>{rental.customerName}</b>.</p>
-    <div className="form-grid">
-      <Field label="Betriebsstunden bei Rückgabe"><input value={hours} onChange={e => setHours(e.target.value)} inputMode="decimal"/></Field>
-      <Field label="Kilometerstand bei Rückgabe"><input value={kilometers} onChange={e => setKilometers(e.target.value)} inputMode="decimal"/></Field>
-      <Field label="Kraftstoffstand"><select value={fuel} onChange={e => setFuel(e.target.value)}><option>Unbekannt</option><option>Voll</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Reserve</option></select></Field>
-      <div className="full-row"><Field label="Schäden / Bemerkungen bei Rückgabe"><textarea rows={3} value={damages} onChange={e => setDamages(e.target.value)} maxLength={1500}/></Field></div>
-    </div>
-    <p className="muted">Nach dem Speichern wird ein separates Rückgabe-PDF mit eigenem QR-Code erstellt. Über den QR-Code können Rückgabefotos aufgenommen werden.</p>
-    <ErrorBox message={err}/><div className="form-actions"><button className="secondary" onClick={onClose}>Abbrechen</button><button className="primary" onClick={() => void confirm()} disabled={busy}>{busy ? 'Speichert …' : 'Rückgabe speichern & PDF erstellen'}</button></div>
+    return <Modal title={completed ? 'Rückgabe gespeichert' : 'Maschine zurücknehmen'} onClose={onClose}>
+    {completed ? <>
+      <p><b>{rental.machineName}</b> ({rental.inventoryNumber}) wurde erfolgreich zurückgenommen.</p>
+      <p className="muted">Das Rückgabe-Protokoll enthält die Vertragsnummer und einen eigenen QR-Code für Rückgabefotos.</p>
+      {pdfMessage && <p role="status">{pdfMessage}</p>}
+      <div className="form-actions">
+        <button className="secondary" onClick={onClose}>Schließen</button>
+        <button className="primary" onClick={() => void createPdf(completed)} disabled={pdfBusy}>{pdfBusy ? 'PDF wird erstellt …' : 'PDF herunterladen'}</button>
+      </div>
+    </> : <>
+      <p><b>{rental.machineName}</b> ({rental.inventoryNumber}) von <b>{rental.customerName}</b>.</p>
+      <div className="form-grid">
+        <Field label="Betriebsstunden bei Rückgabe"><input value={hours} onChange={e => setHours(e.target.value)} inputMode="decimal"/></Field>
+        <Field label="Kilometerstand bei Rückgabe"><input value={kilometers} onChange={e => setKilometers(e.target.value)} inputMode="decimal"/></Field>
+        <Field label="Kraftstoffstand"><select value={fuel} onChange={e => setFuel(e.target.value)}><option>Unbekannt</option><option>Voll</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Reserve</option></select></Field>
+        <div className="full-row"><Field label="Schäden / Bemerkungen bei Rückgabe"><textarea rows={3} value={damages} onChange={e => setDamages(e.target.value)} maxLength={1500}/></Field></div>
+      </div>
+      <p className="muted">Nach dem Speichern wird automatisch ein separates Rückgabe-PDF mit eigenem QR-Code erstellt. Über den QR-Code können Rückgabefotos aufgenommen werden.</p>
+      <ErrorBox message={err}/><div className="form-actions"><button className="secondary" onClick={onClose}>Abbrechen</button><button className="primary" onClick={() => void confirm()} disabled={busy}>{busy ? 'Speichert …' : 'Rückgabe speichern & PDF erstellen'}</button></div>
+    </>}
   </Modal>;
 }
 function SavedDialog({ rental, onClose }) {

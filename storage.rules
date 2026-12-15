@@ -1,15 +1,28 @@
-rules_version = '2';
+rules_version = '2;
 service firebase.storage {
   match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.role in ['admin', 'superadmin']; }
+    function can(permission) { return isAdmin() || (signedIn() && request.auth.token.role == 'employee' && permission in request.auth.token.get('permissions', [])); }
+
     // QR-Code enthält einen nicht erratbaren Token. Ohne Anmeldung nur neue Bilder hochladen.
     match /rentalPhotos/{token}/{fileName} {
       allow create: if token.matches('^[a-z0-9]{20,64}$')
         && request.resource.size > 0
         && request.resource.size <= 15 * 1024 * 1024
         && request.resource.contentType == 'image/jpeg';
-      // Fotos bleiben privat und können nur nach Anmeldung in VE-Log angesehen werden.
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow update, delete: if false;
+    }
+
+    // Dokumente der einzelnen Maschinenakten. Rechte kommen aus den Firebase Custom Claims.
+    match /machineDocuments/{machineId}/{category}/{fileName} {
+      allow read: if can('documents.view');
+      allow create: if can('documents.upload')
+        && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024;
+      allow delete: if can('documents.delete');
+      allow update: if false;
     }
     match /{allPaths=**} { allow read, write: if false; }
   }
