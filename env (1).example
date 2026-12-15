@@ -1,1 +1,7 @@
-SUPERADMIN_EMAIL=deine@mail.de
+VITE_FIREBASE_API_KEY=dein-api-key
+VITE_FIREBASE_AUTH_DOMAIN=baumaschinenvermietung-fcd94.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=baumaschinenvermietung-fcd94
+VITE_FIREBASE_STORAGE_BUCKET=baumaschinenvermietung-fcd94.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=deine-messaging-sender-id
+VITE_FIREBASE_APP_ID=deine-app-id
+VITE_FUNCTIONS_REGION=europe-west3
