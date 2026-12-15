@@ -1,0 +1,25 @@
+VE-Log – Maschinen-QR-Code und mobile Nutzung
+
+Was geändert wurde
+- Der vorhandene Maschinen-QR-Code bleibt dauerhaft derselbe und öffnet ?m=<Maschinen-ID>.
+- Ohne VE-Log-Anmeldung wird eine öffentliche Kundenansicht angezeigt.
+- Die Kundenansicht enthält nur freigegebene Maschinenstammdaten und Dokumente.
+- Dokumente können in der Dokumentenverwaltung über „Für Kunden über Maschinen-QR sichtbar?“ einzeln auf „Ja“ gestellt werden.
+- Angemeldete Benutzer mit Maschinen-Leserecht sehen über denselben QR-Code die interne Maschinenakte.
+- Berechtigte Mitarbeiter können von dort eine Übergabe starten oder eine aktive Vermietung zurücknehmen.
+- Übergabe- und Rückgabedialoge können Fotos direkt über die Kamera bzw. Galerie des Mobilgeräts aufnehmen und dem Vorgang zuordnen.
+- Die Web-App besitzt ein PWA-Manifest und kann auf unterstützten Geräten zum Startbildschirm hinzugefügt werden.
+
+Firebase Realtime Database
+- database.rules.json enthält die vorhandenen Regeln aus der zuletzt bereitgestellten Regeldatei plus die zwei neuen Pfade publicMachines und publicMachineFiles.
+- Diese Regeln müssen in Firebase Realtime Database veröffentlicht werden.
+- publicMachines ist für Kunden nur lesbar, wenn published == true.
+- publicMachineFiles enthält ausschließlich Dokumente, die ausdrücklich für Kunden freigegeben wurden; dieser Pfad ist öffentlich lesbar.
+- Mitarbeiter, die den Maschinen-QR-Code intern verwenden sollen, benötigen mindestens machines.view und für Übergabe/Rückgabe die passenden rentals-Rechte (create/edit).
+- Mitarbeiter, die Dokumente freigeben sollen, benötigen documents.upload.
+
+Wichtig
+- Die öffentliche Kundenansicht darf keine vertraulichen Dokumente enthalten. Nur Dokumente mit „Ja“ werden in publicMachineFiles gespiegelt.
+- Die Fotos werden in rentalPhotos unter dem jeweiligen Übergabe-/Rückgabe-Token gespeichert.
+- Das PWA-Cache speichert die App-Hülle. Vollständiges Offline-Arbeiten mit Warteschlange und automatischer Synchronisierung ist damit noch nicht umgesetzt.
+- Vor dem Livebetrieb bitte mit einem Testgerät und einer Testmaschine prüfen: Kunden-QR ohne Login, Mitarbeiter-QR mit Login, Dokumentfreigabe, Übergabe-Foto, Rückgabe-Foto.

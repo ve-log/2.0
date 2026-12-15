@@ -1,6 +1,17 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#922f2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="VE-Log">
+    <meta name="theme-color" content="#922f2b" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="VE-Log" />
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VE-Log 2.0</title>
@@ -69,7 +80,9 @@ td{padding:10px;border-bottom:1px solid var(--line)}
 #app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:8px}aside .logo,.who{display:none}.nav small{display:none}.nav{width:auto;white-space:nowrap}
 main{padding:20px 16px}.grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){.kpi{animation:up .4s both}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
-dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:22px;width:min(92vw,520px);max-height:90vh}dialog::backdrop{background:#0008}dialog h3{font-size:26px;margin-bottom:6px}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt);font:inherit}.tools{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}.logoimg{display:block;background:#fff;border-radius:10px;padding:8px 12px;height:auto}.hero .logoimg{width:230px}aside .logoimg{width:100%;margin:2px 0 14px}#label{display:none}.lbl{color:#000}@media print{html,body{background:#fff!important}body>*:not(#label){display:none!important}#label{display:grid!important;grid-template-columns:repeat(2,1fr);gap:6mm}.lbl{border:1.5px solid #000;border-radius:3mm;padding:4mm;text-align:center;break-inside:avoid;background:#fff}.lbl img{height:11mm;display:block;margin:0 auto 3mm}.lbl .lq{width:44mm;margin:0 auto 2mm}.lbl .lq svg{width:100%;height:auto;display:block}.lbl b{display:block;font-size:13pt}.lbl span,.lbl small{display:block;font-size:9pt}@page{margin:10mm}}.pwbox{position:relative}.pwbox input{padding-right:46px}input::-ms-reveal{display:none}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:var(--mute);padding:8px;display:grid;border-radius:6px}.eye:hover{color:var(--txt)}.eye svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}</style>
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:22px;width:min(92vw,520px);max-height:90vh}dialog::backdrop{background:#0008}dialog h3{font-size:26px;margin-bottom:6px}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--txt);font:inherit}.tools{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}.logoimg{display:block;background:#fff;border-radius:10px;padding:8px 12px;height:auto}.hero .logoimg{width:230px}aside .logoimg{width:100%;margin:2px 0 14px}#label{display:none}.lbl{color:#000}@media print{html,body{background:#fff!important}body>*:not(#label){display:none!important}#label{display:grid!important;grid-template-columns:repeat(2,1fr);gap:6mm}.lbl{border:1.5px solid #000;border-radius:3mm;padding:4mm;text-align:center;break-inside:avoid;background:#fff}.lbl img{height:11mm;display:block;margin:0 auto 3mm}.lbl .lq{width:44mm;margin:0 auto 2mm}.lbl .lq svg{width:100%;height:auto;display:block}.lbl b{display:block;font-size:13pt}.lbl span,.lbl small{display:block;font-size:9pt}@page{margin:10mm}}.pwbox{position:relative}.pwbox input{padding-right:46px}input::-ms-reveal{display:none}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:var(--mute);padding:8px;display:grid;border-radius:6px}.eye:hover{color:var(--txt)}.eye svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.public-wrap{min-height:100vh;background:#f3f4f6;padding:clamp(12px,3vw,34px);display:flex;justify-content:center;align-items:flex-start;font-family:Barlow,system-ui,sans-serif;color:#2a2c31}.public-card{width:min(720px,100%);background:#fff;border:1px solid #e6e8ec;border-radius:18px;padding:clamp(18px,4vw,32px);box-shadow:0 10px 35px #18202b0d;display:grid;gap:20px}.public-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.public-badge{font-size:11px;padding:7px 10px;border-radius:30px;background:#f0f1f3;color:#616873}.public-machine-title{display:flex;align-items:center;gap:16px;padding:18px;background:#f8f8f9;border-radius:13px}.public-machine-icon{width:54px;height:54px;display:grid;place-items:center;background:#f5e9e9;color:#922f2b;border-radius:14px;flex-shrink:0;font-weight:800}.public-machine-title small{font-size:10px;letter-spacing:1px;color:#8b919a}.public-machine-title h1{font-size:clamp(22px,5vw,30px);margin:5px 0}.public-machine-title p{margin:0;color:#7a818b;font-size:13px}.public-section{display:grid;gap:12px}.public-section h2{font-size:18px;margin:0}.public-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}.public-details div{background:#fafafa;border:1px solid #eff0f2;border-radius:9px;padding:11px}.public-details dt{font-size:10px;color:#858c96}.public-details dd{margin:5px 0 0;font-size:13px;font-weight:700;overflow-wrap:anywhere}.public-docs{display:grid;gap:8px}.public-docs a{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #e8eaed;border-radius:9px;color:#263238;text-decoration:none}.public-docs a b{font-size:12px;flex:1}.public-docs a small{font-size:10px;color:#858c96}.public-docs a span{font-size:11px;color:#922f2b}.public-foot{border-top:1px solid #eff0f2;padding-top:14px;font-size:10px;color:#969ca5}.direct-photo-box{grid-column:1/-1;background:#f8f8f9;border:1px solid #e6e8ec;border-radius:9px;padding:13px;margin:12px 0}.direct-photo-box b{display:block;font-size:14px}.direct-photo-box p{font-size:12px;color:#737b86;margin:4px 0 10px}.direct-photo-box input{width:100%;padding:10px;background:#fff;border:1px solid #ddd;border-radius:7px}@media(max-width:560px){.public-wrap{padding:0}.public-card{min-height:100vh;border:0;border-radius:0;padding:20px 16px}.public-details{grid-template-columns:1fr 1fr}}@media(max-width:760px){.tools{flex-wrap:wrap}.tools .btn{flex:1}.tw{overflow-x:auto}}
+</style>
 </head>
 <body>
 
@@ -204,6 +217,10 @@ const PROTO_F=[
 const newTok=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789';return Array.from(crypto.getRandomValues(new Uint32Array(28)),b=>c[b%c.length]).join('')};
 const TOK_RE=/^[a-z0-9]{20,64}$/;
 const upUrl=t=>location.origin+location.pathname+'?up='+t;
+async function uploadPhotosToToken(tok,files,onProgress){
+  const list=Array.from(files||[]).filter(f=>f&&f.type&&f.type.startsWith('image/'));let done=0;
+  for(const f of list){const bm=await createImageBitmap(f),sc=Math.min(1,1280/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);let q=.72,data=c.toDataURL('image/jpeg',q);while(data.length>600000&&q>.3){q-=.12;data=c.toDataURL('image/jpeg',q)}if(data.length>650000)throw new Error('Ein Foto ist zu groß. Bitte ein kleineres Bild wählen.');await db.ref('rentalPhotos/'+tok).push().set(data);done++;if(onProgress)onProgress(done,list.length)}return done;
+}
 const deDate=s=>s?String(s).split('-').reverse().join('.'):'';
 function qrPdf(doc,text,x,y,size){
   const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),cs=size/n;
@@ -297,7 +314,7 @@ async function openReturnDialog(id,r){
   <label>Betriebsstunden bei Rückgabe<input name="returnHours" type="number" min="0" step="0.1" value="${esc(machine.hours??'')}"></label>
   <label>Kilometerstand bei Rückgabe<input name="returnKm" type="number" min="0" step="0.1"></label>
   <label>Kraftstoffstand<select name="returnFuel"><option>Unbekannt</option><option>Voll</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Reserve</option></select></label>
-  </div>${groups}<label>Schäden / Bemerkungen bei Rückgabe<textarea name="returnDamages" rows="4" placeholder="Festgestellte Schäden, Verschmutzungen oder weitere Hinweise"></textarea></label>
+  </div>${groups}<label>Schäden / Bemerkungen bei Rückgabe<textarea name="returnDamages" rows="4" placeholder="Festgestellte Schäden, Verschmutzungen oder weitere Hinweise"></textarea></label><section class="direct-photo-box"><b>Rückgabe-Fotos direkt aufnehmen</b><p>Kamera öffnen oder mehrere Bilder aus der Galerie auswählen. Die Fotos werden dieser Rückgabe zugeordnet.</p><input id="return-direct-photos" type="file" accept="image/*" capture="environment" multiple></section>
   <div id="return-msg"></div><div class="tools"><button type="button" class="btn ghost" id="return-cancel">Abbrechen</button><button class="btn sig" id="return-save">Rückgabe speichern & PDF mit QR erstellen</button></div></form>`;
   $('#return-cancel').onclick=()=>d.close();d.showModal();
   $('#return-form').onsubmit=async e=>{e.preventDefault();const btn=$('#return-save'),msg=$('#return-msg');btn.disabled=true;btn.textContent='Speichert …';msg.innerHTML='';
@@ -305,10 +322,11 @@ async function openReturnDialog(id,r){
     for(const g of GROUPS)for(const item of g[1])patch['return_'+item[0]]=String(fd.get('return_'+item[0])||'');
     try{
       await db.ref('rentals/'+id).update(patch);
+      const returnPhotoInput=$('#return-direct-photos'),returnPhotoFiles=returnPhotoInput&&returnPhotoInput.files?returnPhotoInput.files:[];let uploadedReturnPhotos=0;if(returnPhotoFiles.length){msg.innerHTML='<div class="msg">Rückgabe gespeichert. Fotos werden hochgeladen …</div>';try{uploadedReturnPhotos=await uploadPhotosToToken(patch.returnUploadToken,returnPhotoFiles)}catch(photoErr){alert('Rückgabe ist gespeichert, aber Foto-Upload fehlgeschlagen: '+photoErr.message)}}
       if(machine&&machine.status==='vermietet')await db.ref('machines/'+r.machine+'/status').set('verfügbar');
       const saved={...r,...patch,returnedAt:Date.now()};await sync('vermietungen',saved);log('Rückgabe gespeichert',mn(r.machine)+' von '+r.customer);
       msg.innerHTML='<div class="msg okm">Rückgabe gespeichert. Das Rückgabe-Protokoll wird jetzt erstellt.</div>';
-      try{await returnPdfDownload(id,saved);msg.innerHTML='<div class="msg okm">Rückgabe gespeichert und Rückgabe-PDF mit eigenem QR-Code heruntergeladen. Über den QR-Code können Rückgabefotos hochgeladen werden.</div>'}
+      try{await returnPdfDownload(id,saved);msg.innerHTML='<div class="msg okm">Rückgabe gespeichert, '+uploadedReturnPhotos+' Foto(s) direkt zugeordnet und Rückgabe-PDF mit QR-Code heruntergeladen. Über den QR-Code können weitere Fotos ergänzt werden.</div>'}
       catch(x){msg.innerHTML='<div class="msg err">Rückgabe wurde gespeichert, aber das PDF konnte nicht erstellt werden: '+esc(x.message||x)+'<br>Bitte „PDF erneut erstellen“ verwenden.</div>'}
       $('#return-form').innerHTML=`<h3>Rückgabe abgeschlossen</h3><p><b>${esc(mn(r.machine))}</b> wurde zurückgenommen.</p><div id="return-msg">${msg.innerHTML}</div><div class="tools"><button type="button" class="btn ghost" id="return-close">Schließen</button><button type="button" class="btn sig" id="return-again">PDF erneut erstellen</button></div>`;
       $('#return-close').onclick=()=>{d.close();list('vermietungen')};$('#return-again').onclick=async()=>{const b=$('#return-again');b.disabled=true;try{await returnPdfDownload(id,saved);$('#return-msg').innerHTML='<div class="msg okm">Rückgabe-PDF wurde erstellt.</div>'}catch(x){$('#return-msg').innerHTML='<div class="msg err">PDF-Fehler: '+esc(x.message||x)+'</div>'}finally{b.disabled=false}};
@@ -356,7 +374,7 @@ const MODS={
  vermietungen:{p:'rentals',path:'rentals',t:'Vermietungen',s:'Buchungen und Rückgaben',w:['create','edit'],ret:1,cols:['machine','customer','from','to','status'],f:[['machine','Maschine','machine'],['customer','Kunde'],['from','Von','date'],['to','Bis','date'],['status','Status','select',['aktiv','zurückgegeben']],...PROTO_F]},
  werkstatt:{p:'workshop',path:'workshop',t:'Werkstatt',s:'Reparaturen und Wartungen',w:['edit'],f:[['machine','Maschine','machine'],['title','Auftrag'],['kind','Art','select',['Reparatur','Wartung']],['status','Status','select',['offen','in Arbeit','erledigt']],['due','Fällig am','date']]},
  lager:{p:'warehouse',path:'warehouse',t:'Lager',s:'Ersatzteile und Bestände',w:['edit'],f:[['name','Teil'],['sku','Artikelnr.'],['qty','Bestand','number'],['min','Mindestbestand','number'],['loc','Lagerort']]},
- dokumente:{p:'documents',path:'machineFiles',t:'Dokumente',s:'Maschinenunterlagen und Dateien',w:['upload'],f:[['title','Titel'],['machine','Maschine','machine'],['cat','Kategorie','select',['Handbuch','Prüfbericht','Rechnung','Sonstiges']],['url','Link zur Datei','url']]}
+ dokumente:{p:'documents',path:'machineFiles',t:'Dokumente',s:'Maschinenunterlagen und Dateien',w:['upload'],f:[['title','Titel'],['machine','Maschine','machine'],['cat','Kategorie','select',['UVV-Prüfung','Betriebsanleitung','CE / EU-Konformität','TÜV / Hauptuntersuchung','Weitere Prüfberichte','Wartung / Inspektion','Versicherung / Nachweise','Anbaugeräte / Zubehör','Schäden / Reparaturen','Rechnung','Sonstige Dokumente']],['url','Link zur Datei','url'],['public','Für Kunden über Maschinen-QR sichtbar?','select',['Nein','Ja']]]}
 };
 const PERMS=[['machines','Maschinen',[['view','ansehen'],['use','Checklisten'],['editNotes','Notizen']]],['rentals','Vermietungen',[['view','ansehen'],['create','anlegen'],['edit','bearbeiten']]],['documents','Dokumente',[['view','ansehen'],['upload','anlegen']]],['workshop','Werkstatt',[['view','ansehen'],['edit','bearbeiten']]],['warehouse','Lager',[['view','ansehen'],['edit','bearbeiten']]],['reports','Berichte und Audit',[['view','ansehen']]],['settings','Einstellungen',[['view','ansehen']]]];
 const canW=m=>priv()||(m.w||[]).some(a=>can(m.p,a));
@@ -412,8 +430,20 @@ $('#forgot').onclick=async()=>{const v=normUser($('#l-user').value);if(!v){msg('
 $('#out1').onclick=$('#out2').onclick=()=>auth.signOut();
 $('#chk').onclick=()=>location.reload();
 
+async function publicMachinePage(id){
+  ['auth','app','pending'].forEach(x=>{const e=document.getElementById(x);if(e)e.classList.add('hide')});
+  let root=document.getElementById('public-machine');if(!root){root=document.createElement('main');root.id='public-machine';document.body.appendChild(root)}
+  root.innerHTML='<div class="public-wrap"><div class="public-card"><img src="logo.png" alt="VE-Log" style="width:180px;max-width:65%"><p class="demo">Öffentliche Maschineninformationen</p><h1>Maschinenakte wird geladen …</h1></div></div>';
+  try{
+    const [m,docs]=await Promise.all([db.ref('publicMachines/'+id).get(),db.ref('publicMachineFiles/'+id).get()]);
+    const machine=m.val();if(!machine||machine.published!==true)throw new Error('Diese Maschineninformationen wurden nicht veröffentlicht oder sind nicht mehr verfügbar.');
+    const files=docs.val()||{};
+    root.innerHTML=`<div class="public-wrap"><article class="public-card"><header class="public-head"><img src="logo.png" alt="VE-Log" style="width:150px"><span class="public-badge">Kundenansicht</span></header><section class="public-machine-title"><div class="public-machine-icon">VE</div><div><small>MASCHINENINFORMATION · ${esc(machine.inventoryNumber||id)}</small><h1>${esc(machine.name||'Baumaschine')}</h1><p>${esc([machine.manufacturer,machine.model].filter(Boolean).join(' '))}</p></div></section><section class="public-section"><h2>Maschineninformationen</h2><dl class="public-details">${[['Maschinen-ID',machine.inventoryNumber],['Typ',machine.type],['Hersteller',machine.manufacturer],['Modell',machine.model],['Baujahr',machine.year],['Seriennummer',machine.serialNumber],['Status',machine.status]].filter(x=>x[1]).map(x=>`<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl></section><section class="public-section"><h2>Freigegebene Dokumente</h2>${Object.keys(files).length?`<div class="public-docs">${Object.values(files).map(f=>`<a href="${esc(f.url||'#')}" target="_blank" rel="noopener"><b>▤ ${esc(f.title||'Dokument')}</b><small>${esc(f.category||f.cat||'Maschinenunterlage')}</small><span>Öffnen ↗</span></a>`).join('')}</div>`:'<p class="demo">Für Kunden wurden noch keine Dokumente freigegeben.</p>'}</section><footer class="public-foot">VE-Log · Digitale Maschinenakte</footer></article></div>`;
+  }catch(e){root.innerHTML=`<div class="public-wrap"><div class="public-card"><img src="logo.png" alt="VE-Log" style="width:180px"><h1>Maschine nicht verfügbar</h1><p>${esc(e.message||'Die Seite konnte nicht geladen werden.')}</p><a class="btn ghost" href="${location.pathname}">Zur Startseite</a></div></div>`}
+}
 async function enter(u){
-  if(!u){me=null;show('auth');return}
+  const qrMachine=new URLSearchParams(location.search).get('m');
+  if(!u){me=null;if(qrMachine){await publicMachinePage(qrMachine);return}show('auth');return}
   try{
     let p=null;try{p=(await db.ref('users/'+u.uid).get()).val()}catch(e){}
     if(!p){p={...(regProfile||{name:u.displayName||u.email}),email:u.email,role:'pending',createdAt:firebase.database.ServerValue.TIMESTAMP};try{await db.ref('users/'+u.uid).set(p)}catch(e){}}
@@ -421,6 +451,7 @@ async function enter(u){
     me={uid:u.uid,name:p.name||u.displayName||u.email,email:u.email,username:p.username||'',role,perms:{}};
     if(!ROLES[role]){const bl=role==='blocked';$('#pending h2').textContent=bl?'Dein Konto ist gesperrt':'Dein Konto wartet auf Freischaltung';$('#pending p').textContent=bl?'Bitte wende dich an den Administrator.':'Ein Superadmin muss dein Konto prüfen und eine Rolle vergeben. Danach kannst du dich hier wieder anmelden.';show('pending');return}
     me.perms=(await val('userPermissions/'+u.uid))||{};
+    if(qrMachine&&!can('machines','view')){await publicMachinePage(qrMachine);return}
     $('#who-n').textContent=me.name;$('#who-r').textContent=ROLES[role];
     view='dashboard';const dl=new URLSearchParams(location.search).get('m');if(dl&&can('machines','view'))view='maschinen';buildNav();show('app');(dl&&view==='maschinen')?detail(dl):render();
     if(!me.username)setTimeout(askUsername,400);
@@ -497,7 +528,7 @@ async function list(k){
     if(a==='pdf')return rentalPdfDownload(id,r);
     if(a==='ph')return photos(r);
     if(a==='edit')form(k,id,r);
-    if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{await db.ref(m.path+'/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
+    if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{await db.ref(m.path+'/'+id).remove();if(k==='dokumente'&&r.machine)await db.ref('publicMachineFiles/'+r.machine+'/'+id).remove();if(k==='maschinen')await db.ref('publicMachines/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
     if(a==='ret')return openReturnDialog(id,r);
   }));
 }
@@ -508,14 +539,17 @@ function form(k,id,rec){
     if(f[2]==='machine'&&hasM)return `<label>${f[1]}<select name="${n}">${Object.entries(cache.machines).map(([i,x])=>`<option value="${i}" ${i===v?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`;
     if(f[2]==='area')return `<label>${f[1]}<textarea name="${n}" rows="3">${esc(v)}</textarea></label>`;
     return `<label>${f[1]}<input name="${n}" type="${f[2]==='machine'?'text':f[2]||'text'}" value="${esc(v)}" ${n==='name'||n==='title'?'required':''}></label>`}).join('')+
-    `<div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">Speichern</button></div></form>`;
+    (k==='vermietungen'?`<section class="direct-photo-box"><b>Übergabe-Fotos direkt aufnehmen</b><p>Mit iPhone, Android oder Tablet Kamera öffnen oder Bilder auswählen.</p><input id="direct-rental-photos" type="file" accept="image/*" capture="environment" multiple></section>`:'')+`<div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">${k==='vermietungen'?'Übergabe speichern & Protokoll erstellen':'Speichern'}</button></div></form>`;
   $('#dx').onclick=()=>d.close();
   $('#df').onsubmit=async e=>{e.preventDefault();const o={};let nid=null;
     new FormData(e.target).forEach((v,n)=>{const f=m.f.find(x=>x[0]===n);o[n]=f[2]==='number'?Number(v):v});
     try{
       if(id)await db.ref(m.path+'/'+id).update(o);
       else{o.createdAt=firebase.database.ServerValue.TIMESTAMP;o.createdBy=me.uid;if(k==='vermietungen'){o.uploadToken=newTok();o.createdByName=me.name}const nr=db.ref(m.path).push();await nr.set(o);nid=nr.key}
-      await sync(k,o);if(k==='maschinen')await ensureOrder(id||nid,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();if(k==='vermietungen'&&!id){delete o.createdAt;await rentalPdfDownload(nid,o)}list(k);
+      const savedId=id||nid;
+      if(k==='maschinen'){const pub={published:true,machineId:savedId,inventoryNumber:savedId,name:o.name,type:o.type||'',manufacturer:o.maker||'',model:o.model||'',year:o.year||'',serialNumber:o.serial||'',status:o.status||''};await db.ref('publicMachines/'+savedId).update(pub)}
+      if(k==='dokumente'){const mid=o.machine||'';if(mid){if(o.public==='Ja'&&o.url){await db.ref('publicMachineFiles/'+mid+'/'+savedId).set({title:o.title||'Dokument',category:o.cat||'',url:o.url})}else{await db.ref('publicMachineFiles/'+mid+'/'+savedId).remove()}}}
+      await sync(k,o);if(k==='maschinen')await ensureOrder(savedId,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();if(k==='vermietungen'&&!id){const photoInput=$('#direct-rental-photos'),photoFiles=photoInput&&photoInput.files?photoInput.files:[];if(photoFiles.length){try{await uploadPhotosToToken(o.uploadToken,photoFiles,(n,t)=>{const b=$('#df').querySelector('.tools');if(b)b.insertAdjacentHTML('beforebegin','<p class="demo">Übergabe-Fotos '+n+'/'+t+' hochgeladen …</p>')})}catch(photoErr){alert('Übergabe ist gespeichert, aber ein Foto konnte nicht hochgeladen werden: '+photoErr.message)}}delete o.createdAt;await rentalPdfDownload(nid,o)}list(k);
     }catch(x){alert('Speichern nicht möglich: '+x.message)}};
   d.showModal();
 }
@@ -555,18 +589,21 @@ async function detail(id){
   const m=await val('machines/'+id);
   if(m===null||!Object.keys(m).length){el.innerHTML=head('Maschine','')+'<div class="msg err">Maschine nicht gefunden oder kein Zugriff.</div><p><button class="btn ghost" id="bk">Zurück zur Liste</button></p>';$('#bk').onclick=()=>{view='maschinen';buildNav();render()};return}
   const [r,w,d]=await Promise.all(['rentals','workshop','machineFiles'].map(val));
+  cache.machines=cache.machines||await val('machines')||{};
   const mine=o=>o===null?null:Object.values(o).filter(x=>x.machine===id);
   const fv=(f,v)=>v===''||v==null?'–':f[0]==='status'?`<span class="badge ${BADGE[v]||''}">${esc(v)}</span>`:f[2]==='date'?esc(new Date(v).toLocaleDateString('de-DE')):esc(v);
   const sec=(t,a,fn)=>a===null?'':`<div class="panel" style="margin-top:16px"><h3>${t}</h3>${a.length?`<ul class="act">${a.map(fn).join('')}</ul>`:'<div class="empty">Keine Einträge.</div>'}</div>`;
   el.innerHTML=head(esc(m.name),esc([m.maker,m.model].filter(Boolean).join(' '))||'Maschine',
-    `<div class="tools" style="margin:0"><button class="btn ghost" id="bk">Zurück</button>${canW(M)?'<button class="btn ghost" id="ed">Bearbeiten</button>':''}<button class="btn sig" id="pr">QR-Etikett drucken</button></div>`)+
+    `<div class="tools" style="margin:0"><button class="btn ghost" id="bk">Zurück</button>${canW(M)?'<button class="btn ghost" id="ed">Bearbeiten</button>':''}${canW(MODS.vermietungen)?'<button class="btn ghost" id="issue">Übergabe starten</button>':''}<button class="btn sig" id="pr">QR-Etikett drucken</button></div>`)+
   `<div class="grid" style="grid-template-columns:1.6fr 1fr"><div class="panel"><h3>Maschinendaten</h3><table><tbody>${M.f.map(f=>`<tr><th style="width:42%">${f[1]}</th><td>${fv(f,m[f[0]])}</td></tr>`).join('')}</tbody></table></div>
-  <div class="panel" style="text-align:center"><h3>QR-Code</h3><div style="max-width:240px;margin:0 auto;border:1px solid var(--line)">${qrSvg(murl(id))}</div><p class="demo" style="margin-top:10px;word-break:break-all">${esc(murl(id))}</p><p class="demo">Scannen öffnet diese Maschine in VE-Log. Anmeldung ist nötig.</p></div></div>`+
+  <div class="panel" style="text-align:center"><h3>QR-Code</h3><div style="max-width:240px;margin:0 auto;border:1px solid var(--line)">${qrSvg(murl(id))}</div><p class="demo" style="margin-top:10px;word-break:break-all">${esc(murl(id))}</p><p class="demo">Kunden sehen veröffentlichte Daten und Dokumente. Mitarbeiter melden sich an, um die Maschine zu bearbeiten.</p></div></div>`+
   sec('Vermietungen',mine(r),x=>`<li>${esc(x.customer)} <span class="badge ${BADGE[x.status]||''}">${esc(x.status)}</span><time>${esc(x.from||'')} bis ${esc(x.to||'')}</time></li>`)+
   sec('Werkstatt und Wartung',mine(w),x=>`<li>${esc(x.title)} <span class="badge ${BADGE[x.status]||''}">${esc(x.status)}</span><time>${esc(x.kind)} · fällig ${esc(x.due||'–')}</time></li>`)+
   sec('Dokumente',mine(d),x=>`<li>${esc(x.title)} ${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Öffnen</a>`:''}<time>${esc(x.cat)}</time></li>`);
   $('#bk').onclick=()=>{view='maschinen';buildNav();render()};
   $('#pr').onclick=()=>printLabels([[id,m]]);
+  if($('#issue'))$('#issue').onclick=()=>form('vermietungen',null,{machine:id,status:'aktiv',from:new Date().toISOString().slice(0,10)});
+  if(canW(MODS.vermietungen)){const active=Object.entries(r||{}).find(([rid,x])=>x.machine===id&&x.status==='aktiv');if(active){const btn=document.createElement('button');btn.className='btn sig';btn.textContent='Aktive Vermietung zurücknehmen';btn.style.marginTop='12px';btn.onclick=()=>openReturnDialog(active[0],active[1]);const target=[...el.querySelectorAll('.panel')].find(x=>x.textContent.includes('Vermietungen'));if(target)target.appendChild(btn)}}
   if(canW(M)){cache.machines=null;$('#ed').onclick=()=>form('maschinen',id,m)}
 }
 
@@ -682,5 +719,6 @@ async function perms(uid,name){
   d.showModal();
 }
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 </body>
 </html>

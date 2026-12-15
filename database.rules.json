@@ -570,6 +570,16 @@
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || (!data.exists() && newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()))",
         ".validate": "newData.isString() && $name.matches(/^[a-z0-9][a-z0-9,_-]{2,31}$/)"
       }
+    },
+    "publicMachines": {
+      "$machineId": {
+        ".read": "data.child('published').val() == true",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin')"
+      }
+    },
+    "publicMachineFiles": {
+      ".read": "true",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('upload').val() === true)"
     }
   }
 }

@@ -11,6 +11,7 @@ import Users from './pages/Users';
 import Settings from './pages/Settings';
 import Rentals from './pages/Rentals';
 import Placeholder from './pages/Placeholder';
+import MachineQrPage from './pages/MachineQr';
 const NAV = [
     { label: 'Übersicht', icon: ClipboardList, show: () => true },
     { label: 'Maschinen', icon: Truck, show: s => can(s, 'machines.view') },
@@ -73,10 +74,13 @@ function Shell({ session }) {
 }
 function Gate() {
     const { status, session } = useAuth();
+    const hasMachineQr = new URLSearchParams(window.location.search).has('machine');
     if (status === 'loading')
         return <div className="splash">Lädt …</div>;
     if (status === 'noAccess')
         return <NoAccess />;
+    if (hasMachineQr)
+        return <MachineQrPage />;
     if (status === 'ready' && session)
         return <Shell session={session}/>;
     return <Login />;
