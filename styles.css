@@ -75,3 +75,61 @@ input,select{font:inherit}
 
 /* Maschinenakte: Dokumentenverwaltung */
 .doc-list{display:grid;gap:9px;margin:12px 0}.doc-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #e9eaed;border-radius:8px;background:#fff}.doc-row-info{min-width:0;display:grid;gap:5px}.doc-row-info b{font-size:11px;overflow-wrap:anywhere}.doc-row-info small{font-size:9px;color:#858c96}.doc-row-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.doc-row-actions a{white-space:nowrap}.doc-upload-panel{padding:14px;margin-bottom:16px;background:#fafafa;border:1px solid #e9eaed;border-radius:9px}.doc-upload-panel h3,.doc-section-title{font:700 13px Manrope;margin:0 0 12px;color:#292e36}.doc-hint{font-size:10px;color:#858c96;margin:6px 0 10px;line-height:1.5}.doc-expiry{font-size:10px;color:#8e454a;margin-top:3px}
+
+/* ---- Mobile-Navigation und Bedienbarkeit ---- */
+.header-action{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;border:1px solid #e6e8ec;border-radius:8px;background:#fff;color:#505864;font-size:11px;font-weight:700;white-space:nowrap}
+.header-action:hover{border-color:#d8b2b4;color:#963f44;background:#fffafa}
+.logout-action{color:#984247;border-color:#ecd8d9}
+.dashboard-action svg{color:#a84449}
+@media(max-width:760px){
+  .app-shell{min-height:100dvh}
+  .main-area{width:100%;min-width:0}
+  .topbar{position:sticky;top:0;z-index:4;height:60px;padding:0 10px;gap:8px;box-shadow:0 2px 8px #20242c0a}
+  .mobile-menu{width:38px;height:40px;display:grid;place-items:center;flex:0 0 38px;border-radius:8px}
+  .mobile-menu:hover{background:#f4f5f7}
+  .crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+  .crumb span{margin:0 4px}
+  .top-actions{gap:6px;flex:0 0 auto}
+  .top-user{display:none}
+  .header-action{width:38px;height:38px;min-height:38px;padding:0;border-radius:9px}
+  .header-action span{display:none}
+  .header-action svg{width:18px;height:18px}
+  .content{width:100%;padding:20px 12px 30px;overflow-x:hidden}
+  .welcome-row{margin-bottom:18px}
+  .welcome-row h1{font-size:27px;line-height:1.15;letter-spacing:-.8px;overflow-wrap:anywhere}
+  .welcome-row p{font-size:12px;line-height:1.5}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stat-card{min-width:0;padding:12px}
+  .stat-card strong{font-size:22px}
+  .stat-top{gap:5px;align-items:flex-start}
+  .stat-top>span:first-child{line-height:1.35}
+  .stat-icon{width:29px;height:29px;flex:0 0 29px}
+  .dashboard-grid{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+  .panel{min-width:0;padding:14px}
+  .toolbar{gap:8px}
+  .toolbar select{max-width:100%;min-height:40px}
+  .search{min-width:0;width:100%;flex-basis:100%}
+  .table-panel{margin-left:-2px;margin-right:-2px;padding:5px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .table{min-width:620px}
+  .modal-backdrop{align-items:flex-end;padding:0}
+  .modal{width:100%;max-height:92dvh;border-radius:16px 16px 0 0;padding:18px 14px calc(18px + env(safe-area-inset-bottom));overflow-y:auto}
+  .form-actions{position:sticky;bottom:-18px;background:#fff;padding:12px 0 4px;flex-wrap:wrap}
+  .form-actions button{min-height:42px;flex:1}
+  .primary,.secondary,.tab,.pick-item{min-height:40px}
+  .tabs{overflow-x:auto;padding-bottom:3px;-webkit-overflow-scrolling:touch}
+  .tab{white-space:nowrap}
+  .doc-row{align-items:flex-start;flex-wrap:wrap}
+  .doc-row-actions{width:100%;justify-content:flex-end}
+  .check-grid .field{grid-template-columns:1fr 105px}
+  input,select,textarea{max-width:100%}
+  .toasts{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}
+}
+@media(max-width:380px){
+  .topbar{padding:0 7px;gap:5px}
+  .mobile-menu{width:34px;flex-basis:34px}
+  .header-action{width:35px;height:36px;min-height:36px}
+  .content{padding-left:9px;padding-right:9px}
+  .welcome-row h1{font-size:24px}
+  .stat-card{padding:10px}
+  .stat-card strong{font-size:20px}
+}

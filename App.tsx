@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ClipboardList, FileText, FolderOpen, LogOut, Menu, Truck, Users as UsersIcon, Wrench, X, Archive, Settings as SettingsIcon } from 'lucide-react'
+import { ChevronDown, ClipboardList, FileText, FolderOpen, LogOut, Menu, Truck, Users as UsersIcon, Wrench, X, Archive, Settings as SettingsIcon, Home } from 'lucide-react'
 import { AuthProvider, useAuth } from './auth'
 import { can, isAdmin, type Session } from './permissions'
 import { roleNames } from './types'
@@ -65,8 +65,14 @@ function Shell({ session }: { session: Session }) {
           <button className="mobile-menu" onClick={() => setMenu(true)} aria-label="Menü öffnen"><Menu /></button>
           <div className="crumb">VE-Log <span>/</span> {active}</div>
           <div className="top-actions">
+            <button className="header-action dashboard-action" onClick={() => go('Übersicht')} title="Zum Dashboard" aria-label="Zum Dashboard">
+              <Home size={17} /><span>Dashboard</span>
+            </button>
             <div className="top-user"><div className="avatar">{initials(session.displayName)}</div>
               <div><b>{session.displayName}</b><small>{session.jobTitle || roleNames[session.role]}</small></div></div>
+            <button className="header-action logout-action" onClick={() => void logout()} title="Abmelden" aria-label="Abmelden">
+              <LogOut size={17} /><span>Abmelden</span>
+            </button>
           </div>
         </header>
         <div className="content">
