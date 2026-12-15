@@ -261,14 +261,67 @@ async function rentalPdfDownload(id,r){
   try{const doc=await rentalPdf(id,r);doc.save('Uebergabe-Protokoll '+((r.contractNo||'').trim()||String(id).slice(-8).toUpperCase())+'.pdf');return true}
   catch(x){alert('PDF konnte nicht erstellt werden: '+x.message);return false}
 }
+/* ---------- Rücknahme: Eingabeformular + automatisches Rückgabe-PDF ---------- */
+async function returnPdfDownload(id,r){
+  if(!r.returnUploadToken){r.returnUploadToken=newTok();await db.ref('rentals/'+id+'/returnUploadToken').set(r.returnUploadToken)}
+  const link=upUrl(r.returnUploadToken),logo=await logoData(),{jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=15,R=195;let y=32;
+  if(logo)doc.addImage(logo,'PNG',M,8,33,13.8);else{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(123,46,45);doc.text(COMPANY.name,M,16)}
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(60);doc.text([COMPANY.name,...COMPANY.lines],R,10,{align:'right'});doc.setDrawColor(123,46,45);doc.setLineWidth(.6);doc.line(M,25,R,25);
+  const no=(r.contractNo||'').trim()||String(id).slice(-8).toUpperCase();
+  const when=new Date(r.returnedAt||Date.now()).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'medium'});
+  const machine=(cache.machines&&cache.machines[r.machine])||{};
+  const ensure=h=>{if(y+h>278){doc.addPage();y=25}};
+  const line=(label,value)=>{ensure(8);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(70);doc.text(label,M,y);doc.setFont('helvetica','bold');doc.setTextColor(0);doc.text(String(value||'–').slice(0,100),R,y,{align:'right'});doc.setDrawColor(230);doc.line(M,y+2,R,y+2);y+=7};
+  const section=t=>{ensure(12);doc.setFillColor(233,234,236);doc.rect(M,y,180,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(0);doc.text(t,M+2,y+4.3);y+=10};
+  const para=t=>{const lines=doc.splitTextToSize(String(t||'–'),178);ensure(lines.length*4.5+3);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(0);doc.text(lines,M,y);y+=lines.length*4.5+4};
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(0);doc.text('Rückgabe-Protokoll zu Mietvertrag '+no,M,y);y+=11;
+  section('Kunde und Vermietung');line('Kunde',r.customer);line('Kundennummer',r.customerNo);line('Telefon',r.phone);line('Baustelle',r.site);line('Mietzeitraum',deDate(r.from)+' bis '+deDate(r.to));line('Vertragsnummer',no);
+  section('Maschinendaten');line('Maschine',mn(r.machine));line('Maschinen-ID',r.machine);line('Typ / Kategorie',machine.type);line('Hersteller / Modell',[machine.maker,machine.model].filter(Boolean).join(' '));line('Seriennummer',machine.serial);line('Baujahr',machine.year);line('Standort',machine.loc);
+  section('Messwerte bei Rückgabe');line('Betriebsstunden',r.returnHours);line('Kilometerstand',r.returnKm);line('Kraftstoffstand',r.returnFuel);line('Rückgabe am',when);line('Zurückgenommen durch',r.returnedByName||me.name);
+  section('Zustand und Prüfpunkte bei Rückgabe');
+  for(const g of GROUPS){ensure(8);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(g[0],M,y);y+=6;for(const item of g[1]){const key='return_'+item[0];if(r[key]!==undefined)line(item[1],r[key])}}
+  section('Schäden / Bemerkungen');para(r.returnDamages||'Keine zusätzlichen Schäden dokumentiert.');
+  section('Fotodokumentation Rückgabe');para('Bitte den QR-Code mit dem Smartphone scannen. Darüber können Fotos des Rückgabezustands direkt dieser Rücknahme zugeordnet hochgeladen werden.');
+  ensure(52);qrPdf(doc,link,(W-42)/2,y,42);y+=49;
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Unterschrift Vermieter: __________________________',M,y);doc.text('Unterschrift Kunde: __________________________',110,y);y+=14;doc.setFontSize(8);doc.setTextColor(100);doc.text('Erstellt: '+when,M,285);
+  doc.save('Rueckgabe-Protokoll '+no+'.pdf');
+}
+async function openReturnDialog(id,r){
+  const d=$('#dlg'),machine=(cache.machines&&cache.machines[r.machine])||{};
+  const groups=GROUPS.map(g=>`<div style="margin:12px 0"><b>${esc(g[0])}</b><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">${g[1].map(i=>`<label>${esc(i[1])}<select name="return_${i[0]}">${i[2].map(v=>`<option>${esc(v)}</option>`).join('')}</select></label>`).join('')}</div></div>`).join('');
+  d.innerHTML=`<form id="return-form"><h3>Maschine zurücknehmen</h3><p><b>${esc(mn(r.machine))}</b> · ${esc(r.machine)}<br>Kunde: ${esc(r.customer||'–')} · Vertrag: ${esc(r.contractNo||String(id).slice(-8).toUpperCase())}</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
+  <label>Maschine / Typ<input value="${esc([machine.maker,machine.model,machine.type].filter(Boolean).join(' '))}" disabled></label>
+  <label>Seriennummer<input value="${esc(machine.serial||'')}" disabled></label>
+  <label>Betriebsstunden bei Rückgabe<input name="returnHours" type="number" min="0" step="0.1" value="${esc(machine.hours??'')}"></label>
+  <label>Kilometerstand bei Rückgabe<input name="returnKm" type="number" min="0" step="0.1"></label>
+  <label>Kraftstoffstand<select name="returnFuel"><option>Unbekannt</option><option>Voll</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Reserve</option></select></label>
+  </div>${groups}<label>Schäden / Bemerkungen bei Rückgabe<textarea name="returnDamages" rows="4" placeholder="Festgestellte Schäden, Verschmutzungen oder weitere Hinweise"></textarea></label>
+  <div id="return-msg"></div><div class="tools"><button type="button" class="btn ghost" id="return-cancel">Abbrechen</button><button class="btn sig" id="return-save">Rückgabe speichern & PDF mit QR erstellen</button></div></form>`;
+  $('#return-cancel').onclick=()=>d.close();d.showModal();
+  $('#return-form').onsubmit=async e=>{e.preventDefault();const btn=$('#return-save'),msg=$('#return-msg');btn.disabled=true;btn.textContent='Speichert …';msg.innerHTML='';
+    const fd=new FormData(e.target),patch={status:'zurückgegeben',returnedAt:firebase.database.ServerValue.TIMESTAMP,returnedBy:me.uid,returnedByName:me.name,returnUploadToken:newTok(),returnHours:String(fd.get('returnHours')||''),returnKm:String(fd.get('returnKm')||''),returnFuel:String(fd.get('returnFuel')||''),returnDamages:String(fd.get('returnDamages')||'').trim()};
+    for(const g of GROUPS)for(const item of g[1])patch['return_'+item[0]]=String(fd.get('return_'+item[0])||'');
+    try{
+      await db.ref('rentals/'+id).update(patch);
+      if(machine&&machine.status==='vermietet')await db.ref('machines/'+r.machine+'/status').set('verfügbar');
+      const saved={...r,...patch,returnedAt:Date.now()};await sync('vermietungen',saved);log('Rückgabe gespeichert',mn(r.machine)+' von '+r.customer);
+      msg.innerHTML='<div class="msg okm">Rückgabe gespeichert. Das Rückgabe-Protokoll wird jetzt erstellt.</div>';
+      try{await returnPdfDownload(id,saved);msg.innerHTML='<div class="msg okm">Rückgabe gespeichert und Rückgabe-PDF mit eigenem QR-Code heruntergeladen. Über den QR-Code können Rückgabefotos hochgeladen werden.</div>'}
+      catch(x){msg.innerHTML='<div class="msg err">Rückgabe wurde gespeichert, aber das PDF konnte nicht erstellt werden: '+esc(x.message||x)+'<br>Bitte „PDF erneut erstellen“ verwenden.</div>'}
+      $('#return-form').innerHTML=`<h3>Rückgabe abgeschlossen</h3><p><b>${esc(mn(r.machine))}</b> wurde zurückgenommen.</p><div id="return-msg">${msg.innerHTML}</div><div class="tools"><button type="button" class="btn ghost" id="return-close">Schließen</button><button type="button" class="btn sig" id="return-again">PDF erneut erstellen</button></div>`;
+      $('#return-close').onclick=()=>{d.close();list('vermietungen')};$('#return-again').onclick=async()=>{const b=$('#return-again');b.disabled=true;try{await returnPdfDownload(id,saved);$('#return-msg').innerHTML='<div class="msg okm">Rückgabe-PDF wurde erstellt.</div>'}catch(x){$('#return-msg').innerHTML='<div class="msg err">PDF-Fehler: '+esc(x.message||x)+'</div>'}finally{b.disabled=false}};
+    }catch(x){msg.innerHTML='<div class="msg err">Rückgabe konnte nicht gespeichert werden: '+esc(x.message||x)+'</div>';btn.disabled=false;btn.textContent='Rückgabe speichern & PDF mit QR erstellen'}
+  };
+}
 async function photos(r){
   const d=$('#dlg');d.innerHTML='<form id="df"><h3>Fotos – '+esc(mn(r.machine))+'</h3><div id="pg"><p class="demo">Lade …</p></div><div class="tools"><button type="button" class="btn ghost" id="dx">Schließen</button></div></form>';
   $('#dx').onclick=()=>d.close();d.showModal();
   try{
-    if(!r.uploadToken){$('#pg').innerHTML='<p class="demo">Noch keine Fotos hochgeladen.</p>';return}
-    const snap=await db.ref('rentalPhotos/'+r.uploadToken).get(),o=snap.val()||{};
-    const urls=Object.keys(o).sort().map(k=>o[k]);
-    $('#pg').innerHTML=urls.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">'+urls.map((u,i)=>'<img data-i="'+i+'" src="'+u+'" alt="Foto '+(i+1)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:zoom-in">').join('')+'</div>':'<p class="demo">Noch keine Fotos hochgeladen.</p>';
+    const all=[];for(const [token,label] of [[r.uploadToken,'Übergabe'],[r.returnUploadToken,'Rückgabe']]){if(!token)continue;const snap=await db.ref('rentalPhotos/'+token).get(),o=snap.val()||{};Object.keys(o).sort().forEach(k=>all.push({url:o[k],label}))}
+    const urls=all.map(x=>x.url);
+    $('#pg').innerHTML=urls.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">'+all.map((x,i)=>'<div><img data-i="'+i+'" src="'+x.url+'" alt="Foto '+(i+1)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:zoom-in"><small>'+x.label+'</small></div>').join('')+'</div>':'<p class="demo">Noch keine Fotos hochgeladen.</p>';
     $('#pg').querySelectorAll('img').forEach(im=>im.onclick=()=>{const w=window.open('','_blank');if(w)w.document.write('<title>Foto</title><body style="margin:0;background:#111"><img src="'+urls[im.dataset.i]+'" style="max-width:100%;display:block;margin:auto">')});
   }catch(x){$('#pg').innerHTML='<div class="msg err">Fotos konnten nicht geladen werden: '+esc(x.message)+'</div>'}
 }
@@ -445,7 +498,7 @@ async function list(k){
     if(a==='ph')return photos(r);
     if(a==='edit')form(k,id,r);
     if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{await db.ref(m.path+'/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
-    if(a==='ret'){try{await db.ref(m.path+'/'+id).update({status:'zurückgegeben',returnedAt:firebase.database.ServerValue.TIMESTAMP});await sync(k,{...r,status:'zurückgegeben'});log('Rückgabe',mn(r.machine)+' von '+r.customer);list(k)}catch(x){alert('Nicht möglich: '+x.message)}}
+    if(a==='ret')return openReturnDialog(id,r);
   }));
 }
 function form(k,id,rec){
