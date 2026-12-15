@@ -16,7 +16,7 @@ export const PERMISSION_GROUPS: { title: string; items: { key: string; label: st
   { title: 'Dokumente', items: [
     { key: 'documents.view', label: 'Ansehen' }, { key: 'documents.upload', label: 'Hochladen' }, { key: 'documents.delete', label: 'Löschen' } ] },
   { title: 'Sonstiges', items: [
-    { key: 'users.view', label: 'Benutzerliste sehen' }, { key: 'reports.view', label: 'Berichte & Protokoll sehen' },
+    { key: 'users.view', label: 'Benutzerliste sehen' }, { key: 'reports.view', label: 'Berichte sehen' },
     { key: 'reports.export', label: 'Berichte exportieren' }, { key: 'settings.view', label: 'Einstellungen sehen' } ] }
 ]
 

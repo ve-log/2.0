@@ -1,0 +1,7 @@
+Zielpfade (im Projekt ersetzen bzw. neu anlegen):
+  src/pages/Settings.tsx    NEU
+  src/pages/Dashboard.tsx   ersetzen
+  src/App.tsx               ersetzen
+  src/permissions.ts        ersetzen
+  src/types.ts              ersetzen
+  firestore.rules           ersetzen  ->  danach: firebase deploy --only firestore:rules

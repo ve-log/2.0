@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ClipboardList, FileText, FolderOpen, LogOut, Menu, Truck, Users as UsersIcon, Wrench, X, Archive } from 'lucide-react'
+import { ChevronDown, ClipboardList, FileText, FolderOpen, LogOut, Menu, Truck, Users as UsersIcon, Wrench, X, Archive, Settings as SettingsIcon } from 'lucide-react'
 import { AuthProvider, useAuth } from './auth'
 import { can, isAdmin, type Session } from './permissions'
 import { roleNames } from './types'
@@ -8,9 +8,10 @@ import Login, { NoAccess } from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Machines from './pages/Machines'
 import Users from './pages/Users'
+import Settings from './pages/Settings'
 import Placeholder from './pages/Placeholder'
 
-export type Area = 'Übersicht' | 'Maschinen' | 'Vermietungen' | 'Werkstatt' | 'Lagerplatz' | 'Dokumente' | 'Benutzer'
+export type Area = 'Übersicht' | 'Maschinen' | 'Vermietungen' | 'Werkstatt' | 'Lagerplatz' | 'Dokumente' | 'Benutzer' | 'Einstellungen'
 
 const NAV: { label: Area; icon: typeof Truck; show: (s: Session) => boolean }[] = [
   { label: 'Übersicht', icon: ClipboardList, show: () => true },
@@ -19,7 +20,8 @@ const NAV: { label: Area; icon: typeof Truck; show: (s: Session) => boolean }[] 
   { label: 'Werkstatt', icon: Wrench, show: s => can(s, 'workshop.view') },
   { label: 'Lagerplatz', icon: Archive, show: s => can(s, 'yard.view') },
   { label: 'Dokumente', icon: FolderOpen, show: s => can(s, 'documents.view') },
-  { label: 'Benutzer', icon: UsersIcon, show: s => isAdmin(s) }
+  { label: 'Benutzer', icon: UsersIcon, show: s => isAdmin(s) },
+  { label: 'Einstellungen', icon: SettingsIcon, show: () => true }
 ]
 
 const initials = (name: string) => name.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase()
@@ -70,6 +72,7 @@ function Shell({ session }: { session: Session }) {
           {active === 'Übersicht' && <Dashboard session={session} go={go} />}
           {active === 'Maschinen' && <Machines session={session} />}
           {active === 'Benutzer' && <Users session={session} />}
+          {active === 'Einstellungen' && <Settings session={session} />}
           {(active === 'Vermietungen' || active === 'Werkstatt' || active === 'Lagerplatz' || active === 'Dokumente') && <Placeholder area={active} />}
         </div>
       </main>

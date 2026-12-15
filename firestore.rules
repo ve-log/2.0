@@ -126,8 +126,9 @@ service cloud.firestore {
       allow read: if can('reports.view');
       allow write: if false;
     }
+    // Audit-Protokoll: ausschließlich Superadmin (auch nicht per Einzelrecht freischaltbar)
     match /auditLogs/{logId} {
-      allow read: if can('reports.view');
+      allow read: if isSuperadmin();
       allow write: if false;
     }
 

@@ -2,7 +2,7 @@ import { BriefcaseBusiness, ClipboardList, Plus, Truck, Wrench } from 'lucide-re
 import { collection, limit, orderBy, query } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useLiveQuery } from '../hooks'
-import { can, isAdmin, type Session } from '../permissions'
+import { can, isAdmin, isSuperadmin, type Session } from '../permissions'
 import { formatDate } from '../lib/username'
 import { roleNames, type AuditLog, type Machine, type UserProfile } from '../types'
 import type { Area } from '../App'
@@ -19,7 +19,7 @@ function Stat({ label, value, note, icon }: { label: string; value: string; note
 export default function Dashboard({ session, go }: { session: Session; go: (a: Area) => void }) {
   const canMachines = can(session, 'machines.view') && !session.demo
   const canUsers = (isAdmin(session) || can(session, 'users.view')) && !session.demo
-  const canLogs = can(session, 'reports.view') && !session.demo
+  const canLogs = isSuperadmin(session) && !session.demo
 
   const machines = useLiveQuery<Machine>(() => (canMachines && db ? query(collection(db, 'machines')) : null), [canMachines])
   const users = useLiveQuery<UserProfile>(() => (canUsers && db ? query(collection(db, 'users'), orderBy('displayName'), limit(8)) : null), [canUsers])
@@ -49,7 +49,7 @@ export default function Dashboard({ session, go }: { session: Session; go: (a: A
         <Stat label="Verfügbar" value={count('available')} note="Sofort einsetzbar" icon={<ClipboardList />} />
       </div>
 
-      <div className="dashboard-grid">
+      <div className="dashboard-grid" style={isSuperadmin(session) ? undefined : { gridTemplateColumns: '1fr' }}>
         <section className="panel">
           <div className="panel-head">
             <div><span className="eyebrow">FLOTTE</span><h2>Maschinenübersicht</h2></div>
@@ -75,16 +75,16 @@ export default function Dashboard({ session, go }: { session: Session; go: (a: A
           )}
         </section>
 
-        <section className="panel">
+        {isSuperadmin(session) && <section className="panel">
           <div className="panel-head"><div><span className="eyebrow">AKTIVITÄTEN</span><h2>Letzte Vorgänge</h2></div></div>
           {logs.data.length === 0 ? (
-            <div className="activity-empty"><ClipboardList size={25} /><p>{canLogs ? 'Noch keine Aktivitäten vorhanden.' : 'Nur mit Berichte-Recht sichtbar.'}</p></div>
+            <div className="activity-empty"><ClipboardList size={25} /><p>Noch keine Aktivitäten vorhanden.</p></div>
           ) : (
             <div className="mini-list">
               {logs.data.map(l => <div className="mini-row stack" key={l.id}><b>{l.summary}</b><small>{l.actorName} · {formatDate(l.createdAt)}</small></div>)}
             </div>
           )}
-        </section>
+        </section>}
       </div>
 
       {canUsers && (
