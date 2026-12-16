@@ -3,11 +3,9 @@ service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null; }
 
-    // Maschinenunterlagen: Die Anwendung prüft zusätzlich das VE-Log-Dokumentenrecht.
-    // Firebase Storage kann die in Realtime Database gespeicherten Rollen/Rechte
-    // nicht direkt auswerten; deshalb ist der Storage-Zugriff auf angemeldete
-    // Nutzer, den Maschinenakten-Pfad und 20 MB begrenzt.
-    match /machineDocuments/{machineId}/{fileName} {
+    // Maschinenunterlagen: Der Pfad entspricht exakt dem Upload-Code:
+    // machineDocuments/{machineId}/{category}/{fileName}
+    match /machineDocuments/{machineId}/{category}/{fileName} {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.size > 0
