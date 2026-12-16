@@ -1,11 +1,22 @@
-rules_version = '2;
+rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.role in ['admin', 'superadmin']; }
-    function can(permission) { return isAdmin() || (signedIn() && request.auth.token.role == 'employee' && permission in request.auth.token.get('permissions', [])); }
 
-    // QR-Code enthält einen nicht erratbaren Token. Ohne Anmeldung nur neue Bilder hochladen.
+    // Maschinenunterlagen: Die Anwendung prüft zusätzlich das VE-Log-Dokumentenrecht.
+    // Firebase Storage kann die in Realtime Database gespeicherten Rollen/Rechte
+    // nicht direkt auswerten; deshalb ist der Storage-Zugriff auf angemeldete
+    // Nutzer, den Maschinenakten-Pfad und 20 MB begrenzt.
+    match /machineDocuments/{machineId}/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType.matches('(application/pdf|image/.*|application/msword|application/vnd.openxmlformats-officedocument.*|application/vnd.ms-excel|application/vnd.oasis.opendocument.*|application/octet-stream)');
+      allow delete: if signedIn();
+      allow update: if false;
+    }
+
     match /rentalPhotos/{token}/{fileName} {
       allow create: if token.matches('^[a-z0-9]{20,64}$')
         && request.resource.size > 0
@@ -15,15 +26,6 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
-    // Dokumente der einzelnen Maschinenakten. Rechte kommen aus den Firebase Custom Claims.
-    match /machineDocuments/{machineId}/{category}/{fileName} {
-      allow read: if can('documents.view') || can('documents.upload');
-      allow create: if can('documents.upload')
-        && request.resource.size > 0
-        && request.resource.size <= 20 * 1024 * 1024;
-      allow delete: if can('documents.delete');
-      allow update: if false;
-    }
     match /{allPaths=**} { allow read, write: if false; }
   }
 }

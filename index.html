@@ -147,6 +147,7 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
@@ -162,7 +163,7 @@ const firebaseConfig = {
   appId: "1:599086455356:web:502f784573bcfe9a9e8139"
 };
 firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth(), db = firebase.database(), fn = firebase.functions();
+const auth = firebase.auth(), db = firebase.database(), fn = firebase.functions(), storage = firebase.storage();
 
 const $ = s => document.querySelector(s);
 const ROLES = {superadmin:'Superadmin', admin:'Admin', employee:'Mitarbeiter', guest:'Gast'};
@@ -375,7 +376,7 @@ const MODS={
  vermietungen:{p:'rentals',path:'rentals',t:'Vermietungen',s:'Buchungen und Rückgaben',w:['create','edit'],ret:1,cols:['machine','customer','from','to','status'],f:[['machine','Maschine','machine'],['customer','Kunde'],['from','Von','date'],['to','Bis','date'],['status','Status','select',['aktiv','zurückgegeben']],...PROTO_F]},
  werkstatt:{p:'workshop',path:'workshop',t:'Werkstatt',s:'Reparaturen und Wartungen',w:['edit'],f:[['machine','Maschine','machine'],['title','Auftrag'],['kind','Art','select',['Reparatur','Wartung']],['status','Status','select',['offen','in Arbeit','erledigt']],['due','Fällig am','date']]},
  lager:{p:'warehouse',path:'warehouse',t:'Lager',s:'Ersatzteile und Bestände',w:['edit'],f:[['name','Teil'],['sku','Artikelnr.'],['qty','Bestand','number'],['min','Mindestbestand','number'],['loc','Lagerort']]},
- dokumente:{p:'documents',path:'machineFiles',t:'Dokumente',s:'Maschinenunterlagen und Dateien',w:['upload'],f:[['title','Titel'],['machine','Maschine','machine'],['cat','Kategorie','select',['UVV-Prüfung','Betriebsanleitung','CE / EU-Konformität','TÜV / Hauptuntersuchung','Weitere Prüfberichte','Wartung / Inspektion','Versicherung / Nachweise','Anbaugeräte / Zubehör','Schäden / Reparaturen','Rechnung','Sonstige Dokumente']],['url','Link zur Datei','url'],['public','Für Kunden über Maschinen-QR sichtbar?','select',['Nein','Ja']]]}
+ dokumente:{p:'documents',path:'machineFiles',t:'Dokumente',s:'Maschinenunterlagen und Dateien',w:['upload'],f:[['title','Überschrift'],['machine','Maschine','machine'],['cat','Dokumentenart','select',['UVV-Prüfung','E-Check / elektrische Prüfung','Betriebsanleitung','CE / EU-Konformität','TÜV / Hauptuntersuchung','Weitere Prüfberichte','Wartung / Inspektion','Versicherung / Nachweise','Anbaugeräte / Zubehör','Schäden / Reparaturen','Rechnung','Sonstige Dokumente']],['description','Beschreibung','area'],['issueDate','Prüf-/Ausstellungsdatum','date'],['expiryDate','Nächster Prüftermin / gültig bis','date'],['file','Datei hochladen','file'],['public','Für Kunden über Maschinen-QR sichtbar?','select',['Nein','Ja']]]}
 };
 const PERMS=[['machines','Maschinen',[['view','ansehen'],['use','Checklisten'],['editNotes','Notizen']]],['rentals','Vermietungen',[['view','ansehen'],['create','anlegen'],['edit','bearbeiten']]],['documents','Dokumente',[['view','ansehen'],['upload','anlegen']]],['workshop','Werkstatt',[['view','ansehen'],['edit','bearbeiten']]],['warehouse','Lager',[['view','ansehen'],['edit','bearbeiten']]],['reports','Berichte und Audit',[['view','ansehen']]],['settings','Einstellungen',[['view','ansehen']]]];
 const canW=m=>priv()||(m.w||[]).some(a=>can(m.p,a));
@@ -439,7 +440,7 @@ async function publicMachinePage(id){
     const [m,docs]=await Promise.all([db.ref('publicMachines/'+id).get(),db.ref('publicMachineFiles/'+id).get()]);
     const machine=m.val();if(!machine||machine.published!==true)throw new Error('Diese Maschineninformationen wurden nicht veröffentlicht oder sind nicht mehr verfügbar.');
     const files=docs.val()||{};
-    root.innerHTML=`<div class="public-wrap"><article class="public-card"><header class="public-head"><img src="logo.png" alt="VE-Log" style="width:150px"><span class="public-badge">Kundenansicht</span></header><section class="public-machine-title"><div class="public-machine-icon">VE</div><div><small>MASCHINENINFORMATION · ${esc(machine.inventoryNumber||id)}</small><h1>${esc(machine.name||'Baumaschine')}</h1><p>${esc([machine.manufacturer,machine.model].filter(Boolean).join(' '))}</p></div></section><section class="public-section"><h2>Maschineninformationen</h2><dl class="public-details">${[['Maschinen-ID',machine.inventoryNumber],['Typ',machine.type],['Hersteller',machine.manufacturer],['Modell',machine.model],['Baujahr',machine.year],['Seriennummer',machine.serialNumber],['Status',machine.status]].filter(x=>x[1]).map(x=>`<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl></section><section class="public-section"><h2>Freigegebene Dokumente</h2>${Object.keys(files).length?`<div class="public-docs">${Object.values(files).map(f=>`<a href="${esc(f.url||'#')}" target="_blank" rel="noopener"><b>▤ ${esc(f.title||'Dokument')}</b><small>${esc(f.category||f.cat||'Maschinenunterlage')}</small><span>Öffnen ↗</span></a>`).join('')}</div>`:'<p class="demo">Für Kunden wurden noch keine Dokumente freigegeben.</p>'}</section><footer class="public-foot">VE-Log · Digitale Maschinenakte</footer></article></div>`;
+    root.innerHTML=`<div class="public-wrap"><article class="public-card"><header class="public-head"><img src="logo.png" alt="VE-Log" style="width:150px"><span class="public-badge">Kundenansicht</span></header><section class="public-machine-title"><div class="public-machine-icon">VE</div><div><small>MASCHINENINFORMATION · ${esc(machine.inventoryNumber||id)}</small><h1>${esc(machine.name||'Baumaschine')}</h1><p>${esc([machine.manufacturer,machine.model].filter(Boolean).join(' '))}</p></div></section><section class="public-section"><h2>Maschineninformationen</h2><dl class="public-details">${[['Maschinen-ID',machine.inventoryNumber],['Typ',machine.type],['Hersteller',machine.manufacturer],['Modell',machine.model],['Baujahr',machine.year],['Seriennummer',machine.serialNumber],['Status',machine.status]].filter(x=>x[1]).map(x=>`<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl></section><section class="public-section"><h2>Freigegebene Dokumente</h2>${Object.keys(files).length?`<div class="public-docs">${Object.values(files).map(f=>`<a href="${esc(f.url||'#')}" target="_blank" rel="noopener"><b>▤ ${esc(f.title||'Dokument')}</b><small>${esc(f.category||f.cat||'Maschinenunterlage')}${f.expiryDate?' · nächster Termin '+esc(f.expiryDate):''}</small>${f.description?`<small>${esc(f.description)}</small>`:''}<span>Öffnen ↗</span></a>`).join('')}</div>`:'<p class="demo">Für Kunden wurden noch keine Dokumente freigegeben.</p>'}</section><footer class="public-foot">VE-Log · Digitale Maschinenakte</footer></article></div>`;
   }catch(e){root.innerHTML=`<div class="public-wrap"><div class="public-card"><img src="logo.png" alt="VE-Log" style="width:180px"><h1>Maschine nicht verfügbar</h1><p>${esc(e.message||'Die Seite konnte nicht geladen werden.')}</p><a class="btn ghost" href="${location.pathname}">Zur Startseite</a></div></div>`}
 }
 async function enter(u){
@@ -532,11 +533,11 @@ async function list(k){
   const data=await val(m.path);
   if(data===null){el.innerHTML=head(m.t,m.s)+'<div class="msg err">Kein Zugriff auf diese Daten.</div>';return}
   if(m.f.some(f=>f[2]==='machine'))cache.machines=await val('machines');
-  const W=canW(m), cols=m.cols?m.cols.map(c=>m.f.find(f=>f[0]===c)):m.f.filter(f=>f[2]!=='area');
+  const W=canW(m), cols=m.cols?m.cols.map(c=>m.f.find(f=>f[0]===c)):m.f.filter(f=>f[2]!=='area'&&f[2]!=='file');
   const cell=(f,v,r)=>f[2]==='machine'?esc(mn(v)):f[2]==='url'?(v?`<a href="${esc(v)}" target="_blank" rel="noopener">Öffnen</a>`:''):f[0]==='status'?`<span class="badge ${BADGE[v]||''}">${esc(v)}</span>`:(f[0]==='qty'&&Number(r.qty)<=Number(r.min))?`<span class="badge b-bad">${esc(v)}</span>`:esc(v);
   el.innerHTML=head(m.t,m.s,(k==='maschinen'?'<button class="btn ghost" id="pall">Alle QR-Etiketten drucken</button> ':'')+(W?'<button class="btn sig" id="add">Neu anlegen</button>':''))+
   `<div class="panel"><input id="q" placeholder="Suchen …" style="max-width:280px;margin-bottom:12px" aria-label="Suchen"><div class="tw"><table><thead><tr>${cols.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>
-  ${Object.entries(data).map(([id,r])=>`<tr data-id="${id}">${cols.map(f=>`<td>${cell(f,r[f[0]]??'',r)}</td>`).join('')}<td style="white-space:nowrap">${k==='maschinen'?'<button class="btn sm sig" data-a="det">Details / QR</button> ':''}${k==='vermietungen'?'<button class="btn sm sig" data-a="pdf">Protokoll (PDF)</button> <button class="btn sm ghost" data-a="ph">Fotos</button> ':''}${W?`${m.ret&&r.status==='aktiv'?'<button class="btn sm sig" data-a="ret">Rückgabe</button> ':''}<button class="btn sm ghost" data-a="edit">Bearbeiten</button> <button class="btn sm ghost" data-a="del">Löschen</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}"><div class="empty">Noch keine Einträge.</div></td></tr>`}
+  ${Object.entries(data).map(([id,r])=>`<tr data-id="${id}">${cols.map(f=>`<td>${cell(f,r[f[0]]??'',r)}</td>`).join('')}<td style="white-space:nowrap">${k==='maschinen'?'<button class="btn sm sig" data-a="det">Details / QR</button> ':''}${k==='dokumente'&&r.url?'<button class="btn sm sig" data-a="open">Öffnen</button> ':''}${k==='vermietungen'?'<button class="btn sm sig" data-a="pdf">Protokoll (PDF)</button> <button class="btn sm ghost" data-a="ph">Fotos</button> ':''}${W?`${m.ret&&r.status==='aktiv'?'<button class="btn sm sig" data-a="ret">Rückgabe</button> ':''}<button class="btn sm ghost" data-a="edit">Bearbeiten</button> <button class="btn sm ghost" data-a="del">Löschen</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}"><div class="empty">Noch keine Einträge.</div></td></tr>`}
   </tbody></table></div></div>`;
   $('#q').oninput=e=>el.querySelectorAll('tbody tr').forEach(t=>t.classList.toggle('hide',!t.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
   if(W)$('#add').onclick=()=>form(k,null,{});
@@ -544,10 +545,11 @@ async function list(k){
   el.querySelectorAll('tr[data-id]').forEach(tr=>tr.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
     const id=tr.dataset.id,r=data[id],a=b.dataset.a;
     if(a==='det')return detail(id);
+    if(a==='open'&&r.url)return window.open(r.url,'_blank','noopener');
     if(a==='pdf')return rentalPdfDownload(id,r);
     if(a==='ph')return photos(r);
     if(a==='edit')form(k,id,r);
-    if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{await db.ref(m.path+'/'+id).remove();if(k==='dokumente'&&r.machine)await db.ref('publicMachineFiles/'+r.machine+'/'+id).remove();if(k==='maschinen')await db.ref('publicMachines/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
+    if(a==='del'&&confirm('Eintrag wirklich löschen?')){try{if(k==='dokumente'&&r.storagePath){try{await storage.ref(r.storagePath).delete()}catch(storageErr){console.warn('Storage-Datei konnte nicht gelöscht werden:',storageErr)}}await db.ref(m.path+'/'+id).remove();if(k==='dokumente'&&r.machine)await db.ref('publicMachineFiles/'+r.machine+'/'+id).remove();if(k==='maschinen')await db.ref('publicMachines/'+id).remove();log(m.t+' gelöscht',r.name||r.title||r.customer||'');list(k)}catch(x){alert('Löschen nicht möglich: '+x.message)}}
     if(a==='ret')return openReturnDialog(id,r);
   }));
 }
@@ -557,17 +559,33 @@ function form(k,id,rec){
     if(f[2]==='select')return `<label>${f[1]}<select name="${n}">${f[3].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></label>`;
     if(f[2]==='machine'&&hasM)return `<label>${f[1]}<select name="${n}">${Object.entries(cache.machines).map(([i,x])=>`<option value="${i}" ${i===v?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`;
     if(f[2]==='area')return `<label>${f[1]}<textarea name="${n}" rows="3">${esc(v)}</textarea></label>`;
+    if(f[2]==='file')return `<label>${f[1]} (PDF, JPG, PNG, WEBP, DOCX, XLSX · max. 20 MB)<input name="${n}" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.odt,.ods"></label>${rec.url?`<p class="demo">Aktuelle Datei: <a href="${esc(rec.url)}" target="_blank" rel="noopener">${esc(rec.fileName||'Dokument öffnen')}</a>. Neue Datei auswählen, um sie zu ersetzen.</p>`:''}`;
     return `<label>${f[1]}<input name="${n}" type="${f[2]==='machine'?'text':f[2]||'text'}" value="${esc(v)}" ${n==='name'||n==='title'?'required':''}></label>`}).join('')+
     (k==='vermietungen'?`<section class="direct-photo-box"><b>Übergabe-Fotos direkt aufnehmen</b><p>Mit iPhone, Android oder Tablet Kamera öffnen oder Bilder auswählen.</p><input id="direct-rental-photos" type="file" accept="image/*" capture="environment" multiple></section>`:'')+`<div class="tools"><button type="button" class="btn ghost" id="dx">Abbrechen</button><button class="btn sig">${k==='vermietungen'?'Übergabe speichern & Protokoll erstellen':'Speichern'}</button></div></form>`;
   $('#dx').onclick=()=>d.close();
   $('#df').onsubmit=async e=>{e.preventDefault();const o={};let nid=null;
-    new FormData(e.target).forEach((v,n)=>{const f=m.f.find(x=>x[0]===n);o[n]=f[2]==='number'?Number(v):v});
+    const fd=new FormData(e.target);fd.forEach((v,n)=>{const f=m.f.find(x=>x[0]===n);if(f&&f[2]==='file')return;o[n]=f&&f[2]==='number'?Number(v):v});
     try{
+      if(k==='dokumente'){
+        o.url=rec.url||'';o.storagePath=rec.storagePath||'';o.fileName=rec.fileName||'';o.fileType=rec.fileType||'';o.fileSize=rec.fileSize||0;
+        if(!canW(m))throw new Error('Du hast keine Berechtigung zum Hochladen von Dokumenten.');
+        if(!o.title||!String(o.title).trim())throw new Error('Bitte eine Überschrift für das Dokument eingeben.');
+        if(!o.machine)throw new Error('Bitte die zugehörige Maschine auswählen.');
+        const file=fd.get('file');
+        if(file&&file.size){
+          if(file.size>20*1024*1024)throw new Error('Die Datei darf maximal 20 MB groß sein.');
+          const ext=(file.name.split('.').pop()||'').toLowerCase();
+          if(!['pdf','jpg','jpeg','png','webp','doc','docx','xls','xlsx','odt','ods'].includes(ext))throw new Error('Dieser Dateityp wird nicht unterstützt.');
+          const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path='machineDocuments/'+o.machine+'/'+Date.now()+'_'+safe;
+          const task=storage.ref(path).put(file,{contentType:file.type||'application/octet-stream'});
+          const snap=await task; o.url=await snap.ref.getDownloadURL();o.storagePath=path;o.fileName=file.name;o.fileType=file.type||'';o.fileSize=file.size;
+        } else if(!id&&!rec.url) throw new Error('Bitte eine PDF- oder Bilddatei auswählen.');
+      }
       if(id)await db.ref(m.path+'/'+id).update(o);
       else{o.createdAt=firebase.database.ServerValue.TIMESTAMP;o.createdBy=me.uid;if(k==='vermietungen'){o.uploadToken=newTok();o.createdByName=me.name}const nr=db.ref(m.path).push();await nr.set(o);nid=nr.key}
       const savedId=id||nid;
       if(k==='maschinen'){const pub={published:true,machineId:savedId,inventoryNumber:savedId,name:o.name,type:o.type||'',manufacturer:o.maker||'',model:o.model||'',year:o.year||'',serialNumber:o.serial||'',status:o.status||''};await db.ref('publicMachines/'+savedId).update(pub)}
-      if(k==='dokumente'){const mid=o.machine||'';if(mid){if(o.public==='Ja'&&o.url){await db.ref('publicMachineFiles/'+mid+'/'+savedId).set({title:o.title||'Dokument',category:o.cat||'',url:o.url})}else{await db.ref('publicMachineFiles/'+mid+'/'+savedId).remove()}}}
+      if(k==='dokumente'){const mid=o.machine||'';if(mid){if(o.public==='Ja'&&o.url){await db.ref('publicMachineFiles/'+mid+'/'+savedId).set({title:o.title||'Dokument',category:o.cat||'',description:o.description||'',issueDate:o.issueDate||'',expiryDate:o.expiryDate||'',url:o.url})}else{await db.ref('publicMachineFiles/'+mid+'/'+savedId).remove()}}}
       await sync(k,o);if(k==='maschinen')await ensureOrder(savedId,o);log(m.t+(id?' geändert':' angelegt'),o.name||o.title||o.customer||'');d.close();if(k==='vermietungen'&&!id){const photoInput=$('#direct-rental-photos'),photoFiles=photoInput&&photoInput.files?photoInput.files:[];if(photoFiles.length){try{await uploadPhotosToToken(o.uploadToken,photoFiles,(n,t)=>{const b=$('#df').querySelector('.tools');if(b)b.insertAdjacentHTML('beforebegin','<p class="demo">Übergabe-Fotos '+n+'/'+t+' hochgeladen …</p>')})}catch(photoErr){alert('Übergabe ist gespeichert, aber ein Foto konnte nicht hochgeladen werden: '+photoErr.message)}}delete o.createdAt;await rentalPdfDownload(nid,o)}list(k);
     }catch(x){alert('Speichern nicht möglich: '+x.message)}};
   d.showModal();
