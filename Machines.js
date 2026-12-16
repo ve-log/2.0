@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Archive, FileText, Images, Pencil, Plus, RotateCcw, Search, QrCode } from 'lucide-react';
+import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, updateDoc, where, setDoc } from 'firebase/firestore';
 import QRCode from 'qrcode';
-import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, listAll, ref, uploadBytes } from 'firebase/storage';
 import { db, storage } from '../firebase';
 import { useLiveQuery } from '../hooks';
@@ -9,7 +9,7 @@ import { can } from '../permissions';
 import { statusNames } from '../types';
 import { DemoBanner, ErrorBox, Field, Modal, useToast } from '../components/ui';
 const EMPTY = { inventoryNumber: '', name: '', manufacturer: '', model: '', serialNumber: '', status: 'available' };
-export default function Machines({ session, selectedMachineId }) {
+export default function Machines({ session }) {
     const toast = useToast();
     const allowed = can(session, 'machines.view');
     const { data, loading, error } = useLiveQuery(() => (allowed && !session.demo && db ? query(collection(db, 'machines'), orderBy('inventoryNumber')) : null), [allowed, session.demo]);
@@ -18,13 +18,6 @@ export default function Machines({ session, selectedMachineId }) {
     const [editing, setEditing] = useState(null);
     const [photoMachine, setPhotoMachine] = useState(null);
     const [documentMachine, setDocumentMachine] = useState(null);
-    useEffect(() => {
-        if (!selectedMachineId || loading)
-            return;
-        const selected = data.find(machine => machine.id === selectedMachineId);
-        if (selected)
-            setDocumentMachine(selected);
-    }, [selectedMachineId, loading, data]);
     const [qrMachine, setQrMachine] = useState(null);
     const rows = useMemo(() => {
         const s = search.trim().toLowerCase();
@@ -71,8 +64,8 @@ export default function Machines({ session, selectedMachineId }) {
                   <td>{m.serialNumber || '–'}</td>
                   <td><span className={`status ${m.status}`}>{statusNames[m.status]}</span></td>
                   <td className="row-actions">
-                    <button className="icon-btn" title="Dauerhaften Maschinen-QR-Code anzeigen" onClick={() => setQrMachine(m)}><QrCode size={16}/></button>
-                    {(can(session, 'documents.view') || can(session, 'documents.upload')) && <button className="icon-btn" title="Maschinendokumente verwalten" onClick={() => setDocumentMachine(m)}><FileText size={16}/></button>}
+                    <button className="icon-btn" title="Maschinen-QR-Code anzeigen und drucken" onClick={() => setQrMachine(m)}><QrCode size={16}/></button>
+                    {can(session, 'documents.view') && <button className="icon-btn" title="Maschinendokumente" onClick={() => setDocumentMachine(m)}><FileText size={16}/></button>}
                     {can(session, 'rentals.view') && <button className="icon-btn" title="Alle Vermietungsfotos dieser Maschine" onClick={() => setPhotoMachine(m)}><Images size={16}/></button>}
                     {can(session, 'machines.edit') && <button className="icon-btn" title="Bearbeiten" onClick={() => setEditing(m)}><Pencil size={16}/></button>}
                     {can(session, 'machines.archive') && (m.status === 'archived'
@@ -84,13 +77,13 @@ export default function Machines({ session, selectedMachineId }) {
           </table>)}
       </section>
 
-      {editing && <MachineForm session={session} machine={editing === 'new' ? null : editing} existing={data} onClose={() => setEditing(null)} onManageDocuments={m => { setEditing(null); setDocumentMachine(m); }}/>}
+      {editing && <MachineForm session={session} machine={editing === 'new' ? null : editing} existing={data} onClose={() => setEditing(null)}/>}
       {photoMachine && <MachinePhotosDialog machine={photoMachine} onClose={() => setPhotoMachine(null)}/>}
       {documentMachine && <MachineDocumentsDialog machine={documentMachine} session={session} onClose={() => setDocumentMachine(null)}/>}
-      {qrMachine && <MachineQrDialog machine={qrMachine} onClose={() => setQrMachine(null)} onManageDocuments={() => { setQrMachine(null); setDocumentMachine(qrMachine); }} canManageDocuments={can(session, 'documents.view') || can(session, 'documents.upload')}/>}
+      {qrMachine && <MachineQrDialog machine={qrMachine} onClose={() => setQrMachine(null)}/>}
     </>);
 }
-function MachineForm({ session, machine, existing, onClose, onManageDocuments }) {
+function MachineForm({ session, machine, existing, onClose }) {
     const toast = useToast();
     const [f, setF] = useState(machine ? {
         inventoryNumber: machine.inventoryNumber, name: machine.name, manufacturer: machine.manufacturer ?? '',
@@ -118,20 +111,16 @@ function MachineForm({ session, machine, existing, onClose, onManageDocuments })
         setBusy(true);
         setErr('');
         try {
-            let machineId = machine?.id;
-            if (machine)
+            if (machine) {
                 await updateDoc(doc(db, 'machines', machine.id), payload);
-            else {
-                const created = await addDoc(collection(db, 'machines'), { ...payload, createdAt: serverTimestamp(), createdBy: session.uid });
-                machineId = created.id;
+                await setDoc(doc(db, 'machinePublic', machine.id), { machineId: machine.id, inventoryNumber: inv, name, manufacturer: f.manufacturer.trim(), model: f.model.trim(), serialNumber: f.serialNumber.trim(), publicPageEnabled: true, updatedAt: serverTimestamp() }, { merge: true });
             }
-            if (machineId)
-                await setDoc(doc(db, 'machinePublic', machineId), {
-                    machineId, inventoryNumber: inv, name,
-                    manufacturer: f.manufacturer.trim(), model: f.model.trim(),
-                    publicPageEnabled: true, updatedAt: serverTimestamp()
-                }, { merge: true });
-            toast(machine ? 'Maschine gespeichert und Kundenansicht aktualisiert.' : 'Maschine angelegt und Kundenansicht vorbereitet.');
+            else {
+                const machineRef = doc(collection(db, 'machines'));
+                await setDoc(machineRef, { ...payload, createdAt: serverTimestamp(), createdBy: session.uid });
+                await setDoc(doc(db, 'machinePublic', machineRef.id), { machineId: machineRef.id, inventoryNumber: inv, name, manufacturer: f.manufacturer.trim(), model: f.model.trim(), serialNumber: f.serialNumber.trim(), publicPageEnabled: true, createdAt: serverTimestamp() });
+            }
+            toast(machine ? 'Maschine gespeichert.' : 'Maschine angelegt.');
             onClose();
         }
         catch {
@@ -154,7 +143,6 @@ function MachineForm({ session, machine, existing, onClose, onManageDocuments })
           </select>
         </Field>
         <div className="full-row"><ErrorBox message={err}/></div>
-        {machine && (can(session, 'documents.view') || can(session, 'documents.upload')) && <div className="full-row"><button type="button" className="secondary" onClick={() => onManageDocuments(machine)}><FileText size={16}/> Dokumente dieser Maschine verwalten</button></div>}
         <div className="form-actions full-row">
           <button type="button" className="secondary" onClick={onClose}>Abbrechen</button>
           <button type="submit" className="primary" disabled={busy}>{busy ? 'Speichert …' : 'Speichern'}</button>
@@ -201,13 +189,24 @@ function MachinePhotosDialog({ machine, onClose }) {
                 : <div className="photo-grid">{items.map((item, i) => <a key={`${item.url}-${i}`} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.rentalLabel} loading="lazy"/><small>{item.rentalLabel}</small></a>)}</div>}
     </Modal>);
 }
+function MachineQrDialog({ machine, onClose }) {
+    const [src, setSrc] = useState('');
+    const url = `${window.location.origin}${window.location.pathname}?machine=${encodeURIComponent(machine.id)}`;
+    useEffect(() => { let alive = true; QRCode.toDataURL(url, { width: 720, margin: 2, errorCorrectionLevel: 'H' }).then(v => { if (alive)
+        setSrc(v); }); return () => { alive = false; }; }, [url]);
+    return <Modal title={`Maschinen-QR-Code · ${machine.name}`} onClose={onClose}>
+    <p className="muted">Diesen QR-Code ausdrucken und dauerhaft gut sichtbar an der Maschine befestigen. Er führt zur öffentlichen Maschinenakte. Interne Funktionen erfordern eine Anmeldung.</p>
+    {src && <div className="machine-qr-print"><img src={src} alt={`QR-Code ${machine.inventoryNumber}`}/><b>{machine.name}</b><span>Inventar-Nr. {machine.inventoryNumber}</span></div>}
+    <p className="link-box">{url}</p>
+    <div className="form-actions"><a className="secondary" href={url} target="_blank" rel="noreferrer">QR-Seite testen</a>{src && <a className="primary" href={src} download={`VE-Log-QR-${machine.inventoryNumber}.png`}>QR-Code herunterladen</a>}<button className="secondary" onClick={onClose}>Schließen</button></div>
+  </Modal>;
+}
 const DOCUMENT_CATEGORIES = [
     { id: 'uvv', label: 'UVV-Prüfung / Prüfprotokoll', required: true, hint: 'Prüfbericht und nächster Prüftermin' },
     { id: 'manual', label: 'Betriebsanleitung', required: true, hint: 'Möglichst in deutscher Sprache' },
     { id: 'ce', label: 'CE-Kennzeichnung / EU-Konformitätserklärung', required: true, hint: 'Soweit für die Maschine erforderlich' },
     { id: 'tuv', label: 'TÜV / Hauptuntersuchung', required: false, hint: 'Nur bei zulassungs- bzw. prüfpflichtigen Fahrzeugen/Anhängern' },
-    { id: 'inspection', label: 'Weitere Prüfberichte', required: false, hint: 'Zum Beispiel sicherheitstechnische Prüfungen' },
-    { id: 'echeck', label: 'E-Check / elektrische Prüfung', required: false, hint: 'Prüfprotokolle für elektrische Maschinen und Betriebsmittel' },
+    { id: 'inspection', label: 'Weitere Prüfberichte', required: false, hint: 'Zum Beispiel elektrische oder sicherheitstechnische Prüfungen' },
     { id: 'maintenance', label: 'Wartung / Inspektion', required: false, hint: 'Wartungsnachweise und Serviceberichte' },
     { id: 'insurance', label: 'Versicherung / Nachweise', required: false, hint: 'Interne Versicherungs- oder Gerätedaten' },
     { id: 'accessories', label: 'Anbaugeräte / Zubehör', required: false, hint: 'Unterlagen zu Löffeln, Gabeln, Schaufeln usw.' },
@@ -220,11 +219,7 @@ function MachineDocumentsDialog({ machine, session, onClose }) {
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [category, setCategory] = useState('uvv');
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [issueDate, setIssueDate] = useState('');
     const [expiry, setExpiry] = useState('');
-    const [isPublic, setIsPublic] = useState(false);
     const [error, setError] = useState('');
     const mayUpload = can(session, 'documents.upload');
     const mayDelete = can(session, 'documents.delete');
@@ -248,17 +243,8 @@ function MachineDocumentsDialog({ machine, session, onClose }) {
     async function upload(file) {
         if (!file || !db || !storage)
             return;
-        const allowed = /\.(pdf|jpe?g|png|webp|docx?|xlsx?|odt|ods)$/i.test(file.name);
-        if (!allowed) {
-            setError('Bitte PDF, Bild oder Office-Datei auswählen.');
-            return;
-        }
         if (file.size > 20 * 1024 * 1024) {
             setError('Die Datei darf maximal 20 MB groß sein.');
-            return;
-        }
-        if (!title.trim()) {
-            setError('Bitte eine aussagekräftige Überschrift eingeben.');
             return;
         }
         setBusy(true);
@@ -272,23 +258,30 @@ function MachineDocumentsDialog({ machine, session, onClose }) {
             await addDoc(collection(db, 'machineFiles'), {
                 machineId: machine.id, inventoryNumber: machine.inventoryNumber, machineName: machine.name,
                 category, categoryLabel: DOCUMENT_CATEGORIES.find(c => c.id === category)?.label ?? 'Sonstige Dokumente',
-                title: title.trim(), description: description.trim(), issueDate: issueDate || null,
                 fileName: file.name, storagePath, downloadURL, contentType: file.type || '', size: file.size,
-                expiryDate: expiry || null, isPublic, uploadedAt: serverTimestamp(), uploadedBy: session.uid,
+                expiryDate: expiry || null, isPublic: false, uploadedAt: serverTimestamp(), uploadedBy: session.uid,
             });
-            setTitle('');
-            setDescription('');
-            setIssueDate('');
             setExpiry('');
-            setIsPublic(false);
             await load();
-            toast(isPublic ? 'Dokument gespeichert und für Kunden freigegeben.' : 'Dokument wurde zur Maschinenakte hinzugefügt.');
+            toast('Dokument wurde zur Maschinenakte hinzugefügt.');
         }
         catch {
             setError('Upload fehlgeschlagen. Bitte Firebase Storage-Regeln und Dokumentenrechte prüfen.');
         }
         finally {
             setBusy(false);
+        }
+    }
+    async function togglePublic(item) {
+        if (!db || !can(session, 'documents.upload'))
+            return;
+        try {
+            await updateDoc(doc(db, 'machineFiles', item.id), { isPublic: !item.isPublic, publishedAt: !item.isPublic ? serverTimestamp() : null });
+            await load();
+            toast(!item.isPublic ? 'Dokument für QR-Kundenansicht freigegeben.' : 'Dokument nicht mehr öffentlich.');
+        }
+        catch {
+            setError('Freigabe konnte nicht geändert werden.');
         }
     }
     async function remove(item) {
@@ -313,45 +306,17 @@ function MachineDocumentsDialog({ machine, session, onClose }) {
       <h3>Dokument hinzufügen</h3>
       <Field label="Dokumentenart"><select value={category} onChange={e => setCategory(e.target.value)}>{DOCUMENT_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}{c.required ? ' · empfohlen' : ''}</option>)}</select></Field>
       <p className="doc-hint">{DOCUMENT_CATEGORIES.find(c => c.id === category)?.hint}</p>
-      <Field label="Überschrift / Dokumentname *"><input value={title} onChange={e => setTitle(e.target.value)} maxLength={140} placeholder="z. B. UVV-Prüfung 2026 – Bagger 01"/></Field>
-      <Field label="Beschreibung / Hinweise"><textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} maxLength={1000} placeholder="z. B. Prüfung bestanden, Prüfer, festgestellte Mängel …"/></Field>
-      <div className="form-grid"><Field label="Prüf-/Ausstellungsdatum"><input type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)}/></Field>
-      <Field label="Gültig bis / nächster Prüftermin"><input type="date" value={expiry} onChange={e => setExpiry(e.target.value)}/></Field></div>
-      <label className="check-row"><input type="checkbox" checked={isPublic} onChange={e => setIsPublic(e.target.checked)}/> Für Kunden über den Maschinen-QR-Code veröffentlichen</label>
-      <Field label="Datei (PDF, Bild oder Office-Datei, max. 20 MB)"><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.odt,.ods" disabled={busy} onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = ''; }}/></Field>
+      <Field label="Gültig bis / nächster Prüftermin (optional)"><input type="date" value={expiry} onChange={e => setExpiry(e.target.value)}/></Field>
+      <Field label="Datei (PDF oder Bild, max. 20 MB)"><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={busy} onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = ''; }}/></Field>
       {busy && <p className="muted">Wird hochgeladen …</p>}
     </div>}
     <ErrorBox message={error}/>
     <h3 className="doc-section-title">Vorhandene Dokumente</h3>
     {loading ? <p className="muted">Dokumente werden geladen …</p> : items.length === 0 ? <p className="muted">Noch keine Dokumente hinterlegt.</p> : <div className="doc-list">{items.map(item => <div key={item.id} className="doc-row">
-      <div className="doc-row-info"><b>{item.title || item.fileName}</b><small>{item.categoryLabel || categoryLabel(item.category)} · {item.fileName}{item.issueDate ? ` · ausgestellt ${item.issueDate}` : ''}{item.expiryDate ? ` · nächster Termin ${item.expiryDate}` : ''}{item.isPublic ? ' · QR freigegeben' : ' · intern'}</small>{item.description && <span className="doc-description">{item.description}</span>}</div>
-      <div className="doc-row-actions"><a className="secondary" href={item.downloadURL} target="_blank" rel="noreferrer">Öffnen</a>{mayDelete && <button type="button" className="icon-btn" title="Löschen" onClick={() => void remove(item)}>×</button>}</div>
+      <div className="doc-row-info"><b>{item.fileName}</b><small>{item.categoryLabel || categoryLabel(item.category)}{item.expiryDate ? ` · gültig bis ${item.expiryDate}` : ''}</small></div>
+      <div className="doc-row-actions">{mayUpload && <button type="button" className={item.isPublic ? 'secondary published' : 'secondary'} onClick={() => void togglePublic(item)}>{item.isPublic ? 'Kunde: sichtbar' : 'Kunde: verborgen'}</button>}<a className="secondary" href={item.downloadURL} target="_blank" rel="noreferrer">Öffnen</a>{mayDelete && <button type="button" className="icon-btn" title="Löschen" onClick={() => void remove(item)}>×</button>}</div>
     </div>)}</div>}
     {!mayUpload && <p className="muted">Du hast keine Berechtigung, Dokumente hochzuladen.</p>}
     <div className="form-actions"><button type="button" className="secondary" onClick={onClose}>Schließen</button></div>
-  </Modal>;
-}
-function MachineQrDialog({ machine, onClose, onManageDocuments, canManageDocuments }) {
-    const [qr, setQr] = useState('');
-    const [link, setLink] = useState('');
-    const [error, setError] = useState('');
-    useEffect(() => {
-        const url = new URL(window.location.href);
-        url.search = '';
-        url.hash = '';
-        url.searchParams.set('machine', machine.id);
-        setLink(url.toString());
-        void QRCode.toDataURL(url.toString(), { width: 520, margin: 2, errorCorrectionLevel: 'H' })
-            .then(setQr).catch(() => setError('QR-Code konnte nicht erstellt werden.'));
-    }, [machine.id]);
-    return <Modal title={`Maschinen-QR · ${machine.inventoryNumber}`} onClose={onClose}>
-    <div style={{ textAlign: 'center' }}>
-      <p className="muted">Diesen QR-Code dauerhaft an der Maschine anbringen. Kunden sehen die freigegebenen Informationen; angemeldete Mitarbeiter sehen zusätzlich die interne Ansicht gemäß ihren Rechten.</p>
-      {qr && <img src={qr} alt={`QR-Code für ${machine.name}`} style={{ width: 'min(280px, 85%)', height: 'auto' }}/>}
-      {error && <ErrorBox message={error}/>}
-      <p style={{ overflowWrap: 'anywhere', fontSize: 12 }}>{link}</p>
-      <div className="form-actions"><button className="secondary" onClick={() => void navigator.clipboard?.writeText(link)}>Link kopieren</button><a className="primary" href={qr} download={`VE-Log-QR-${machine.inventoryNumber}.png`}>QR-Code herunterladen</a></div>
-      {canManageDocuments && <div className="form-actions"><button className="secondary" onClick={onManageDocuments}><FileText size={16}/> Dokumente dieser Maschine verwalten</button></div>}
-    </div>
   </Modal>;
 }
