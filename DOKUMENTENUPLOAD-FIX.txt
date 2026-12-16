@@ -1,0 +1,24 @@
+VE-Log – Dokumenten-Upload in der tatsächlich ausgelieferten index.html
+
+Korrektur:
+- Die aktive Hosting-Oberfläche ist die eigenständige index.html (Realtime Database).
+- Der bisherige Dokumentenbereich hatte nur ein URL-Feld; es gab keinen echten Datei-Upload.
+- Firebase Storage Compat SDK ist jetzt eingebunden.
+- Dokumente können als PDF, JPG/JPEG, PNG, WEBP, DOC/DOCX, XLS/XLSX, ODT/ODS hochgeladen werden (max. 20 MB).
+- Je Dokument werden Überschrift, Maschine, Dokumentenart, Beschreibung, Prüf-/Ausstellungsdatum, nächster Prüftermin und QR-Freigabe gespeichert.
+- Beim Bearbeiten kann eine Datei ersetzt werden; ohne neue Datei bleibt die vorhandene Datei verknüpft.
+- Beim Löschen wird die Storage-Datei nach Möglichkeit mitgelöscht.
+- Öffnen-Schaltfläche und öffentliche QR-Freigabe verwenden die hochgeladene Datei.
+- Mitarbeiter mit documents.upload können die Dokumentenliste lesen, damit sie ihre Uploads kontrollieren können.
+
+Einspielen:
+1. Projektdateien vollständig austauschen.
+2. Im Projektordner npm install ausführen (falls node_modules fehlt/defekt ist).
+3. npm run deploy ausführen. Das Deploy veröffentlicht Hosting, Realtime-Database-Regeln und Storage-Regeln.
+4. Firebase Console prüfen: Firebase Storage muss im Projekt aktiviert sein und zum Bucket aus firebaseConfig gehören.
+5. VE-Log im Browser mit Strg+F5 neu laden.
+
+Wichtig:
+- Die Anwendung blendet den Upload nur für Benutzer mit Dokumenten-Anlege-Recht ein.
+- Storage-Regeln begrenzen Uploads auf angemeldete Nutzer und 20 MB. Die VE-Log-Oberfläche prüft zusätzlich documents.upload; Metadaten-Schreibrechte werden von den Realtime-Database-Regeln geprüft.
+- Der Build konnte in dieser Arbeitsumgebung nicht vollständig ausgeführt werden, weil die mitgelieferte node_modules-Installation unvollständig ist. JavaScript-Syntax der aktiven index.html und JSON-Syntax der Regel-/Paketdateien wurden geprüft.

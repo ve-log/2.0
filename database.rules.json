@@ -522,7 +522,7 @@
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('rentals').child('create').val() === true || root.child('userPermissions').child(auth.uid).child('rentals').child('edit').val() === true)"
     },
     "machineFiles": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('view').val() === true)",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('userPermissions').child(auth.uid).child('documents').child('view').val() === true || root.child('userPermissions').child(auth.uid).child('documents').child('upload').val() === true))",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'superadmin' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('userPermissions').child(auth.uid).child('documents').child('upload').val() === true)"
     },
     "rentalPhotos": {
