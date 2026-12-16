@@ -34,6 +34,7 @@ function Shell({ session }: { session: Session }) {
     return requested && NAV.some(item => item.label === requested && item.show(session)) ? requested : 'Übersicht'
   })
   const [menu, setMenu] = useState(false)
+  const [selectedMachineId, setSelectedMachineId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('machine'))
   const items = NAV.filter(n => n.show(session))
   const go = (a: Area, machineId?: string) => { setActive(a); setSelectedMachineId(machineId ?? null); setMenu(false) }
 

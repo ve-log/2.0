@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ClipboardList, FileText, FolderOpen, LogOut, Menu, Truck, Users as UsersIcon, Wrench, X, Archive, Settings as SettingsIcon } from 'lucide-react';
+import { ChevronDown, ClipboardList, FileText, FolderOpen, LogOut, Menu, Truck, Users as UsersIcon, Wrench, X, Archive, Settings as SettingsIcon, Home } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth';
 import { can, isAdmin } from './permissions';
 import { roleNames } from './types';
@@ -11,7 +11,6 @@ import Users from './pages/Users';
 import Settings from './pages/Settings';
 import Rentals from './pages/Rentals';
 import Placeholder from './pages/Placeholder';
-import MachineQrPage from './pages/MachineQr';
 const NAV = [
     { label: 'Übersicht', icon: ClipboardList, show: () => true },
     { label: 'Maschinen', icon: Truck, show: s => can(s, 'machines.view') },
@@ -25,10 +24,14 @@ const NAV = [
 const initials = (name) => name.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
 function Shell({ session }) {
     const { logout } = useAuth();
-    const [active, setActive] = useState('Übersicht');
+    const [active, setActive] = useState(() => {
+        const requested = new URLSearchParams(window.location.search).get('area');
+        return requested && NAV.some(item => item.label === requested && item.show(session)) ? requested : 'Übersicht';
+    });
     const [menu, setMenu] = useState(false);
+    const [selectedMachineId, setSelectedMachineId] = useState(() => new URLSearchParams(window.location.search).get('machine'));
     const items = NAV.filter(n => n.show(session));
-    const go = (a) => { setActive(a); setMenu(false); };
+    const go = (a, machineId) => { setActive(a); setSelectedMachineId(machineId ?? null); setMenu(false); };
     return (<div className="app-shell">
       <aside className={`sidebar ${menu ? 'open' : ''}`}>
         <div className="side-brand"><Brand /><button className="mobile-close" onClick={() => setMenu(false)} aria-label="Menü schließen"><X /></button></div>
@@ -57,13 +60,19 @@ function Shell({ session }) {
           <button className="mobile-menu" onClick={() => setMenu(true)} aria-label="Menü öffnen"><Menu /></button>
           <div className="crumb">VE-Log <span>/</span> {active}</div>
           <div className="top-actions">
+            <button className="header-action dashboard-action" onClick={() => go('Übersicht')} title="Zum Dashboard" aria-label="Zum Dashboard">
+              <Home size={17}/><span>Dashboard</span>
+            </button>
             <div className="top-user"><div className="avatar">{initials(session.displayName)}</div>
               <div><b>{session.displayName}</b><small>{session.jobTitle || roleNames[session.role]}</small></div></div>
+            <button className="header-action logout-action" onClick={() => void logout()} title="Abmelden" aria-label="Abmelden">
+              <LogOut size={17}/><span>Abmelden</span>
+            </button>
           </div>
         </header>
         <div className="content">
           {active === 'Übersicht' && <Dashboard session={session} go={go}/>}
-          {active === 'Maschinen' && <Machines session={session}/>}
+          {active === 'Maschinen' && <Machines session={session} selectedMachineId={selectedMachineId}/>}
           {active === 'Vermietungen' && <Rentals session={session}/>}
           {active === 'Benutzer' && <Users session={session}/>}
           {active === 'Einstellungen' && <Settings session={session}/>}
@@ -74,13 +83,10 @@ function Shell({ session }) {
 }
 function Gate() {
     const { status, session } = useAuth();
-    const hasMachineQr = new URLSearchParams(window.location.search).has('machine');
     if (status === 'loading')
         return <div className="splash">Lädt …</div>;
     if (status === 'noAccess')
         return <NoAccess />;
-    if (hasMachineQr)
-        return <MachineQrPage />;
     if (status === 'ready' && session)
         return <Shell session={session}/>;
     return <Login />;

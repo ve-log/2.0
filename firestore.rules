@@ -145,7 +145,7 @@ service cloud.firestore {
 
     // ---------- Dokument-Metadaten (Dateien liegen im Storage) ----------
     match /machineFiles/{fileId} {
-      allow read: if can('documents.view') || resource.data.isPublic == true;
+      allow read: if can('documents.view') || can('documents.upload') || resource.data.isPublic == true;
       allow create: if can('documents.upload');
       allow update: if can('documents.upload');
       allow delete: if can('documents.delete');

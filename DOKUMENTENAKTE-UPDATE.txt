@@ -1,0 +1,19 @@
+VE-Log – Erweiterung der Maschinen-Dokumentenakte
+
+Änderungen:
+- Dokumentenverwaltung ist über das Dokumente-Symbol in der Maschinenliste erreichbar.
+- Im Dialog „Maschine bearbeiten“ gibt es zusätzlich die Schaltfläche „Dokumente dieser Maschine verwalten“.
+- Im Dialog des Maschinen-QR-Codes gibt es dieselbe Schaltfläche.
+- Pro Datei können Dokumentenart, eigene Überschrift, Beschreibung, Prüf-/Ausstellungsdatum und nächster Prüftermin gespeichert werden.
+- Dokumentarten umfassen UVV, Betriebsanleitung, CE/EU-Konformität, TÜV/HU, weitere Prüfberichte, E-Check/elektrische Prüfung, Wartung, Versicherung, Zubehör, Schäden und Sonstiges.
+- Unterstützte Dateitypen: PDF, JPG/JPEG, PNG, WEBP, DOC/DOCX, XLS/XLSX, ODT/ODS; maximal 20 MB je Datei.
+- Dokumente können intern bleiben oder bewusst für die öffentliche Maschinen-QR-Seite freigegeben werden.
+- Die QR-Seite zeigt bei freigegebenen Dateien Titel, Dokumentenart, Beschreibung und Prüftermine.
+- Mitarbeiter mit documents.upload dürfen die Metadaten ebenfalls lesen, damit sie ihre Uploads kontrollieren können.
+- QR-Link mit area=Maschinen führt angemeldete Mitarbeiter zur Maschinenverwaltung und öffnet direkt die betreffende Maschinenakte.
+
+Wichtig für den Livebetrieb:
+Nach dem Austausch der Projektdateien müssen die aktualisierten Firestore- und Storage-Regeln mit veröffentlicht werden. Der übliche Projektbefehl lautet:
+  npm run deploy
+
+Die Firebase-Konfiguration und die tatsächlichen Benutzerberechtigungen müssen im Live-Firebase-Projekt vorhanden sein. Ein Benutzer benötigt documents.upload zum Hochladen und documents.view oder documents.upload zum Anzeigen der Maschinen-Dokumentenverwaltung.
