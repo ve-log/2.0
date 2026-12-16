@@ -143,11 +143,27 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ---------- Dokument-Metadaten (Dateien liegen im Storage) ----------
+    // ---------- Maschinenakte: kleine PDF-/Bilddateien als Data-URL in Firestore ----------
+    // Maximal 512 KiB Originaldatei; Data-URL darf maximal 700.000 Zeichen enthalten.
     match /machineFiles/{fileId} {
       allow read: if can('documents.view') || can('documents.upload') || resource.data.isPublic == true;
-      allow create: if can('documents.upload');
-      allow update: if can('documents.upload');
+      allow create: if can('documents.upload')
+        && request.resource.data.machineId is string
+        && request.resource.data.fileName is string
+        && request.resource.data.fileName.size() <= 180
+        && request.resource.data.size is int
+        && request.resource.data.size > 0
+        && request.resource.data.size <= 524288
+        && request.resource.data.dataUrl is string
+        && request.resource.data.dataUrl.size() <= 700000
+        && (request.resource.data.dataUrl.matches('^data:application/pdf;base64,.*')
+          || request.resource.data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,.*'));
+      allow update: if can('documents.upload')
+        && request.resource.data.machineId == resource.data.machineId
+        && request.resource.data.size is int
+        && request.resource.data.size <= 524288
+        && request.resource.data.dataUrl is string
+        && request.resource.data.dataUrl.size() <= 700000;
       allow delete: if can('documents.delete');
     }
 

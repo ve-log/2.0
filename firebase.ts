@@ -18,7 +18,8 @@ export const firebaseConfigured = Boolean(config.apiKey && config.projectId && c
 const app = firebaseConfigured ? initializeApp(config) : null
 export const auth = app ? getAuth(app) : null
 export const db = app ? getFirestore(app) : null
-export const storage = app ? getStorage(app) : null
+// Storage bleibt optional. Ohne VITE_FIREBASE_STORAGE_BUCKET wird kein Storage initialisiert.
+export const storage = app && config.storageBucket ? getStorage(app) : null
 const functions = app ? getFunctions(app, import.meta.env.VITE_FUNCTIONS_REGION || 'europe-west3') : null
 
 /** Ruft eine Cloud Function auf. Fehlertexte kommen bereits auf Deutsch vom Server. */
