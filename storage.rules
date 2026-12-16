@@ -17,7 +17,7 @@ service firebase.storage {
 
     // Dokumente der einzelnen Maschinenakten. Rechte kommen aus den Firebase Custom Claims.
     match /machineDocuments/{machineId}/{category}/{fileName} {
-      allow read: if can('documents.view');
+      allow read: if can('documents.view') || can('documents.upload');
       allow create: if can('documents.upload')
         && request.resource.size > 0
         && request.resource.size <= 20 * 1024 * 1024;
