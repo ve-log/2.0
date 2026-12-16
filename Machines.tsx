@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Archive, FileText, Images, Pencil, Plus, RotateCcw, Search, QrCode } from 'lucide-react'
-import QRCode from 'qrcode'
-import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { Archive, FileText, Images, Pencil, Plus, RotateCcw, Search } from 'lucide-react'
+import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import { deleteObject, getDownloadURL, listAll, ref, uploadBytes } from 'firebase/storage'
 import { db, storage } from '../firebase'
 import { useLiveQuery } from '../hooks'
@@ -29,7 +28,6 @@ export default function Machines({ session, selectedMachineId }: { session: Sess
     const selected = data.find(machine => machine.id === selectedMachineId)
     if (selected) setDocumentMachine(selected)
   }, [selectedMachineId, loading, data])
-  const [qrMachine, setQrMachine] = useState<Machine | null>(null)
 
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase()
@@ -78,7 +76,6 @@ export default function Machines({ session, selectedMachineId }: { session: Sess
                   <td>{m.serialNumber || '–'}</td>
                   <td><span className={`status ${m.status}`}>{statusNames[m.status]}</span></td>
                   <td className="row-actions">
-                    <button className="icon-btn" title="Dauerhaften Maschinen-QR-Code anzeigen" onClick={() => setQrMachine(m)}><QrCode size={16} /></button>
                     {can(session, 'documents.view') && <button className="icon-btn" title="Maschinendokumente" onClick={() => setDocumentMachine(m)}><FileText size={16} /></button>}
                     {can(session, 'rentals.view') && <button className="icon-btn" title="Alle Vermietungsfotos dieser Maschine" onClick={() => setPhotoMachine(m)}><Images size={16} /></button>}
                     {can(session, 'machines.edit') && <button className="icon-btn" title="Bearbeiten" onClick={() => setEditing(m)}><Pencil size={16} /></button>}
@@ -96,7 +93,6 @@ export default function Machines({ session, selectedMachineId }: { session: Sess
       {editing && <MachineForm session={session} machine={editing === 'new' ? null : editing} existing={data} onClose={() => setEditing(null)} />}
       {photoMachine && <MachinePhotosDialog machine={photoMachine} onClose={() => setPhotoMachine(null)} />}
       {documentMachine && <MachineDocumentsDialog machine={documentMachine} session={session} onClose={() => setDocumentMachine(null)} />}
-      {qrMachine && <MachineQrDialog machine={qrMachine} onClose={() => setQrMachine(null)} />}
     </>
   )
 }
@@ -123,18 +119,9 @@ function MachineForm({ session, machine, existing, onClose }: { session: Session
       serialNumber: f.serialNumber.trim(), status: f.status, updatedAt: serverTimestamp(), updatedBy: session.uid }
     setBusy(true); setErr('')
     try {
-      let machineId = machine?.id
       if (machine) await updateDoc(doc(db, 'machines', machine.id), payload)
-      else {
-        const created = await addDoc(collection(db, 'machines'), { ...payload, createdAt: serverTimestamp(), createdBy: session.uid })
-        machineId = created.id
-      }
-      if (machineId) await setDoc(doc(db, 'machinePublic', machineId), {
-        machineId, inventoryNumber: inv, name,
-        manufacturer: f.manufacturer.trim(), model: f.model.trim(),
-        publicPageEnabled: true, updatedAt: serverTimestamp()
-      }, { merge: true })
-      toast(machine ? 'Maschine gespeichert und Kundenansicht aktualisiert.' : 'Maschine angelegt und Kundenansicht vorbereitet.')
+      else await addDoc(collection(db, 'machines'), { ...payload, createdAt: serverTimestamp(), createdBy: session.uid })
+      toast(machine ? 'Maschine gespeichert.' : 'Maschine angelegt.')
       onClose()
     } catch { setErr('Speichern fehlgeschlagen. Berechtigung oder Eingaben prüfen.') }
     finally { setBusy(false) }
@@ -220,7 +207,6 @@ function MachineDocumentsDialog({ machine, session, onClose }: { machine: Machin
   const [busy, setBusy] = useState(false)
   const [category, setCategory] = useState<string>('uvv')
   const [expiry, setExpiry] = useState('')
-  const [isPublic, setIsPublic] = useState(false)
   const [error, setError] = useState('')
   const mayUpload = can(session, 'documents.upload')
   const mayDelete = can(session, 'documents.delete')
@@ -251,9 +237,9 @@ function MachineDocumentsDialog({ machine, session, onClose }: { machine: Machin
         machineId: machine.id, inventoryNumber: machine.inventoryNumber, machineName: machine.name,
         category, categoryLabel: DOCUMENT_CATEGORIES.find(c => c.id === category)?.label ?? 'Sonstige Dokumente',
         fileName: file.name, storagePath, downloadURL, contentType: file.type || '', size: file.size,
-        expiryDate: expiry || null, isPublic, uploadedAt: serverTimestamp(), uploadedBy: session.uid,
+        expiryDate: expiry || null, uploadedAt: serverTimestamp(), uploadedBy: session.uid,
       })
-      setExpiry(''); setIsPublic(false); await load(); toast(isPublic ? 'Dokument gespeichert und für Kunden freigegeben.' : 'Dokument wurde zur Maschinenakte hinzugefügt.')
+      setExpiry(''); await load(); toast('Dokument wurde zur Maschinenakte hinzugefügt.')
     } catch { setError('Upload fehlgeschlagen. Bitte Firebase Storage-Regeln und Dokumentenrechte prüfen.') }
     finally { setBusy(false) }
   }
@@ -276,7 +262,6 @@ function MachineDocumentsDialog({ machine, session, onClose }: { machine: Machin
       <Field label="Dokumentenart"><select value={category} onChange={e => setCategory(e.target.value)}>{DOCUMENT_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}{c.required ? ' · empfohlen' : ''}</option>)}</select></Field>
       <p className="doc-hint">{DOCUMENT_CATEGORIES.find(c => c.id === category)?.hint}</p>
       <Field label="Gültig bis / nächster Prüftermin (optional)"><input type="date" value={expiry} onChange={e => setExpiry(e.target.value)} /></Field>
-      <label className="check-row"><input type="checkbox" checked={isPublic} onChange={e => setIsPublic(e.target.checked)} /> Für Kunden über den Maschinen-QR-Code veröffentlichen</label>
       <Field label="Datei (PDF oder Bild, max. 20 MB)"><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={busy} onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = '' }} /></Field>
       {busy && <p className="muted">Wird hochgeladen …</p>}
     </div>}
@@ -288,30 +273,5 @@ function MachineDocumentsDialog({ machine, session, onClose }: { machine: Machin
     </div>)}</div>}
     {!mayUpload && <p className="muted">Du hast keine Berechtigung, Dokumente hochzuladen.</p>}
     <div className="form-actions"><button type="button" className="secondary" onClick={onClose}>Schließen</button></div>
-  </Modal>
-}
-
-
-function MachineQrDialog({ machine, onClose }: { machine: Machine; onClose: () => void }) {
-  const [qr, setQr] = useState('')
-  const [link, setLink] = useState('')
-  const [error, setError] = useState('')
-  useEffect(() => {
-    const url = new URL(window.location.href)
-    url.search = ''
-    url.hash = ''
-    url.searchParams.set('machine', machine.id)
-    setLink(url.toString())
-    void QRCode.toDataURL(url.toString(), { width: 520, margin: 2, errorCorrectionLevel: 'H' })
-      .then(setQr).catch(() => setError('QR-Code konnte nicht erstellt werden.'))
-  }, [machine.id])
-  return <Modal title={`Maschinen-QR · ${machine.inventoryNumber}`} onClose={onClose}>
-    <div style={{ textAlign: 'center' }}>
-      <p className="muted">Diesen QR-Code dauerhaft an der Maschine anbringen. Kunden sehen die freigegebenen Informationen; angemeldete Mitarbeiter sehen zusätzlich die interne Ansicht gemäß ihren Rechten.</p>
-      {qr && <img src={qr} alt={`QR-Code für ${machine.name}`} style={{ width: 'min(280px, 85%)', height: 'auto' }} />}
-      {error && <ErrorBox message={error} />}
-      <p style={{ overflowWrap: 'anywhere', fontSize: 12 }}>{link}</p>
-      <div className="form-actions"><button className="secondary" onClick={() => void navigator.clipboard?.writeText(link)}>Link kopieren</button><a className="primary" href={qr} download={`VE-Log-QR-${machine.inventoryNumber}.png`}>QR-Code herunterladen</a></div>
-    </div>
   </Modal>
 }
