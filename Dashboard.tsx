@@ -1,4 +1,5 @@
-import { BriefcaseBusiness, ClipboardList, Plus, Truck, Wrench } from 'lucide-react'
+import { BriefcaseBusiness, ChevronDown, ClipboardList, Plus, Truck, Wrench } from 'lucide-react'
+import { useState } from 'react'
 import { collection, limit, orderBy, query } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useLiveQuery } from '../hooks'
@@ -7,16 +8,25 @@ import { formatDate } from '../lib/username'
 import { roleNames, type AuditLog, type Machine, type UserProfile } from '../types'
 import type { Area } from '../App'
 
-function Stat({ label, value, note, icon }: { label: string; value: string; note: string; icon: React.ReactNode }) {
+function Stat({ label, value, note, icon, active, onClick, children }: {
+  label: string; value: string; note: string; icon: React.ReactNode
+  active: boolean; onClick: () => void; children: React.ReactNode
+}) {
   return (
-    <div className="stat-card">
-      <div className="stat-top"><span>{label}</span><div className="stat-icon">{icon}</div></div>
-      <strong>{value}</strong><small>{note}</small>
+    <div className={`stat-card stat-card-action ${active ? 'expanded' : ''}`}>
+      <button type="button" className="stat-card-button" onClick={onClick} aria-expanded={active}>
+        <div className="stat-top"><span>{label}</span><div className="stat-icon">{icon}</div></div>
+        <strong>{value}</strong>
+        <small>{note}</small>
+        <ChevronDown className="stat-chevron" size={16} />
+      </button>
+      {active && <div className="stat-dropdown">{children}</div>}
     </div>
   )
 }
 
-export default function Dashboard({ session, go }: { session: Session; go: (a: Area) => void }) {
+export default function Dashboard({ session, go }: { session: Session; go: (a: Area, machineId?: string) => void }) {
+  const [openStat, setOpenStat] = useState<string | null>(null)
   const canMachines = can(session, 'machines.view') && !session.demo
   const canUsers = (isAdmin(session) || can(session, 'users.view')) && !session.demo
   const canLogs = isSuperadmin(session) && !session.demo
@@ -25,8 +35,6 @@ export default function Dashboard({ session, go }: { session: Session; go: (a: A
   const users = useLiveQuery<UserProfile>(() => (canUsers && db ? query(collection(db, 'users'), orderBy('displayName'), limit(8)) : null), [canUsers])
   const logs = useLiveQuery<AuditLog>(() => (canLogs && db ? query(collection(db, 'auditLogs'), orderBy('createdAt', 'desc'), limit(8)) : null), [canLogs])
 
-  const count = (status: Machine['status']) => (canMachines ? String(machines.data.filter(m => m.status === status).length) : '--')
-  const total = canMachines ? String(machines.data.filter(m => m.status !== 'archived').length) : '--'
   const hour = new Date().getHours()
   const greeting = hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'
   const first = session.displayName.split(' ')[0]
@@ -43,10 +51,25 @@ export default function Dashboard({ session, go }: { session: Session; go: (a: A
       </div>
 
       <div className="stats-grid">
-        <Stat label="Maschinen aktiv" value={total} note="Flottenbestand (ohne Archiv)" icon={<Truck />} />
-        <Stat label="Aktiv vermietet" value={count('rented')} note="Derzeit im Einsatz" icon={<BriefcaseBusiness />} />
-        <Stat label="In der Werkstatt" value={count('workshop')} note="Wartung & Reparatur" icon={<Wrench />} />
-        <Stat label="Verfügbar" value={count('available')} note="Sofort einsetzbar" icon={<ClipboardList />} />
+        {([
+          { id: 'all', label: 'Maschinen im Bestand', note: 'Alle aktiven Maschinen', icon: <Truck />, rows: machines.data.filter(m => m.status !== 'archived') },
+          { id: 'rented', label: 'Aktuelle Vermietungen', note: 'Derzeit im Einsatz', icon: <BriefcaseBusiness />, rows: machines.data.filter(m => m.status === 'rented') },
+          { id: 'workshop', label: 'In der Werkstatt', note: 'Wartung & Reparatur', icon: <Wrench />, rows: machines.data.filter(m => m.status === 'workshop') },
+          { id: 'available', label: 'Verfügbar', note: 'Sofort einsetzbar', icon: <ClipboardList />, rows: machines.data.filter(m => m.status === 'available') }
+        ]).map(item => (
+          <Stat key={item.id} label={item.label} value={canMachines ? String(item.rows.length) : '--'} note={item.note}
+            icon={item.icon} active={openStat === item.id} onClick={() => setOpenStat(openStat === item.id ? null : item.id)}>
+            {!canMachines ? <p className="stat-dropdown-empty">Keine Berechtigung zum Anzeigen der Maschinen.</p>
+              : machines.loading ? <p className="stat-dropdown-empty">Maschinen werden geladen …</p>
+              : item.rows.length === 0 ? <p className="stat-dropdown-empty">Keine Maschinen in dieser Kategorie.</p>
+              : <div className="stat-machine-list">{item.rows.map(m => (
+                <button type="button" className="stat-machine-row" key={m.id} onClick={() => { setOpenStat(null); go('Maschinen', m.id) }}>
+                  <span><b>{m.name}</b><small>{m.inventoryNumber}</small></span>
+                  <span className={`status ${m.status}`}>{m.status === 'available' ? 'Verfügbar' : m.status === 'rented' ? 'Vermietet' : 'Werkstatt'}</span>
+                </button>
+              ))}</div>}
+          </Stat>
+        ))}
       </div>
 
       <div className="dashboard-grid" style={isSuperadmin(session) ? undefined : { gridTemplateColumns: '1fr' }}>

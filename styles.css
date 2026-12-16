@@ -133,3 +133,29 @@ input,select{font:inherit}
   .stat-card{padding:10px}
   .stat-card strong{font-size:20px}
 }
+
+/* Öffentliche Maschinenansicht über den dauerhaft angebrachten Maschinen-QR-Code */
+.qr-page{min-height:100vh;background:#f3f4f6;padding:24px 14px;display:flex;justify-content:center;align-items:flex-start;color:#263238}
+.qr-card{width:min(760px,100%);background:#fff;border:1px solid #d9dee5;border-radius:18px;padding:clamp(18px,4vw,32px);box-shadow:0 12px 38px #1d355714}
+.qr-header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #e5e7eb;padding-bottom:18px}
+.qr-role{font-size:12px;border-radius:99px;background:#eef2f7;padding:7px 11px}.qr-role.staff{background:#e8f4ec;color:#23613b}
+.qr-machine-head{display:flex;gap:16px;align-items:center;padding:26px 0 20px}.qr-machine-icon{width:54px;height:54px;border-radius:14px;background:#f7e9e8;color:#922f2b;display:grid;place-items:center;flex:none}.qr-machine-head small{font-size:11px;color:#64748b;letter-spacing:.08em}.qr-machine-head h1{font-size:clamp(23px,5vw,32px);margin:5px 0}.qr-machine-head p{margin:0;color:#64748b}
+.qr-section{border-top:1px solid #e5e7eb;padding:19px 0}.qr-section h2{font-size:17px;display:flex;align-items:center;gap:8px;margin:0 0 14px}.qr-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:13px;margin:0}.qr-details dt{font-size:12px;color:#64748b}.qr-details dd{margin:4px 0 0;font-weight:600;overflow-wrap:anywhere}.qr-doc-list{display:grid;gap:8px}.qr-doc-list a{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;color:inherit;text-decoration:none}.qr-doc-list a span{display:grid;gap:3px;flex:1;min-width:0}.qr-doc-list small,.qr-muted{color:#64748b}.qr-doc-list small{overflow-wrap:anywhere}.qr-public-note{display:flex;gap:9px;align-items:center;background:#f7f8fa;border-radius:10px;padding:13px;color:#526174;font-size:13px}.qr-actions{display:flex;flex-wrap:wrap;gap:9px}.qr-footer{border-top:1px solid #e5e7eb;padding-top:16px;display:flex;align-items:center;gap:7px;color:#64748b;font-size:12px}
+@media(max-width:520px){.qr-page{padding:10px}.qr-card{border-radius:13px}.qr-header{align-items:flex-start;flex-direction:column}.qr-machine-head{align-items:flex-start}}
+
+/* Anklickbare Dashboard-Kennzahlen mit Maschinen-Dropdown */
+.stat-card-action { position: relative; padding: 0; overflow: visible; }
+.stat-card-button { position: relative; display: block; width: 100%; min-height: 100%; padding: 18px; border: 0; border-radius: inherit; color: inherit; text-align: left; background: transparent; cursor: pointer; font: inherit; }
+.stat-card-action:hover, .stat-card-action.expanded { border-color: var(--accent, #a43b36); }
+.stat-card-button:focus-visible { outline: 2px solid var(--accent, #a43b36); outline-offset: 2px; }
+.stat-chevron { position: absolute; right: 16px; bottom: 17px; opacity: .65; transition: transform .18s ease; }
+.stat-card-action.expanded .stat-chevron { transform: rotate(180deg); }
+.stat-dropdown { position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; right: 0; max-height: 300px; overflow-y: auto; padding: 7px; border: 1px solid var(--border, #3a3a3a); border-radius: 10px; background: #222326; box-shadow: 0 12px 30px #0007; }
+.stat-dropdown-empty { margin: 8px; color: #aaa; font-size: 12px; }
+.stat-machine-list { display: grid; gap: 3px; }
+.stat-machine-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 6px; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.stat-machine-row:hover { background: #343539; }
+.stat-machine-row > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.stat-machine-row b { font-size: 13px; }
+.stat-machine-row small { color: #aaa; font-size: 11px; }
+@media (max-width: 700px) { .stat-dropdown { position: relative; top: auto; margin: 0 8px 8px; width: auto; } }

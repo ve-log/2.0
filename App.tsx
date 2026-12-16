@@ -29,10 +29,13 @@ const initials = (name: string) => name.split(' ').map(x => x[0]).slice(0, 2).jo
 
 function Shell({ session }: { session: Session }) {
   const { logout } = useAuth()
-  const [active, setActive] = useState<Area>('Übersicht')
+  const [active, setActive] = useState<Area>(() => {
+    const requested = new URLSearchParams(window.location.search).get('area') as Area | null
+    return requested && NAV.some(item => item.label === requested && item.show(session)) ? requested : 'Übersicht'
+  })
   const [menu, setMenu] = useState(false)
   const items = NAV.filter(n => n.show(session))
-  const go = (a: Area) => { setActive(a); setMenu(false) }
+  const go = (a: Area, machineId?: string) => { setActive(a); setSelectedMachineId(machineId ?? null); setMenu(false) }
 
   return (
     <div className="app-shell">
@@ -77,7 +80,7 @@ function Shell({ session }: { session: Session }) {
         </header>
         <div className="content">
           {active === 'Übersicht' && <Dashboard session={session} go={go} />}
-          {active === 'Maschinen' && <Machines session={session} />}
+          {active === 'Maschinen' && <Machines session={session} selectedMachineId={selectedMachineId} />}
           {active === 'Vermietungen' && <Rentals session={session} />}
           {active === 'Benutzer' && <Users session={session} />}
           {active === 'Einstellungen' && <Settings session={session} />}
