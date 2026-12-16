@@ -67,6 +67,7 @@ main{padding:28px 34px;min-width:0}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;border-left:5px solid var(--sig)}
 .kpi b{font:700 38px/1 'Barlow Condensed';display:block}.kpi span{color:var(--mute);font-size:14px}
 .kpi.k2{border-left-color:var(--ok)}.kpi.k3{border-left-color:var(--info)}.kpi.k4{border-left-color:var(--bad)}
+.kpi-wrap{position:relative;min-width:0}.kpi-button{width:100%;display:block;text-align:left;color:var(--txt);font:inherit;cursor:pointer;position:relative;padding-right:38px;transition:box-shadow .15s,transform .15s}.kpi-button:hover{box-shadow:0 5px 16px #0002;transform:translateY(-1px)}.kpi-button:focus-visible{outline:3px solid var(--sig);outline-offset:2px}.kpi-button:after{content:'⌄';position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:22px;color:var(--sig)}.kpi-wrap.open .kpi-button:after{content:'⌃'}.kpi-menu{position:absolute;top:calc(100% + 7px);left:0;right:0;z-index:12;max-height:290px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 28px #0003;padding:7px}.kpi-entry{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:0;border-radius:6px;background:transparent;color:var(--txt);text-align:left;cursor:pointer}.kpi-entry:hover,.kpi-entry:focus-visible{background:var(--steel);outline:none}.kpi-entry span{min-width:0;display:grid;gap:2px}.kpi-entry b{font-size:13px;overflow-wrap:anywhere}.kpi-entry small{font-size:11px;color:var(--mute)}.kpi-empty{padding:12px;color:var(--mute);font-size:13px}
 .grid{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
 .panel h3{font-size:22px;margin-bottom:12px}
@@ -495,15 +496,33 @@ async function dashboard(){
   const [m,r,w,l,d]=await Promise.all(['machines','rentals','workshop','warehouse','machineFiles'].map(val));
   const n=(o,f)=>o===null?'–':Object.values(o).filter(f||(()=>1)).length;
   let act=[];try{act=Object.values((await db.ref('auditLogs').limitToLast(6).get()).val()||{}).reverse()}catch(e){}
+  const entries=(obj,filter)=>Object.entries(obj||{}).filter(([id,x])=>!filter||filter(x,id));
+  const machineEntry=(id,x)=>`<button type="button" class="kpi-entry" data-kpi-open="machine" data-id="${esc(id)}"><span><b>${esc(x.name||x.title||'Maschine')}</b><small>${esc([x.maker,x.model,x.serial].filter(Boolean).join(' · ')||id)}</small></span><small>Details / QR →</small></button>`;
+  const listEntry=(id,x,kind)=>`<button type="button" class="kpi-entry" data-kpi-open="${kind}" data-id="${esc(id)}"><span><b>${esc(x.name||x.title||x.cat||x.customer||x.sku||'Eintrag')}</b><small>${esc(kind==='rental'?(mn(x.machine)+' · '+(x.customer||'')):kind==='workshop'?(mn(x.machine)+' · '+(x.kind||'')):kind==='part'?(x.sku||x.loc||''): (mn(x.machine)+' · '+(x.cat||'')) )}</small></span><small>Öffnen →</small></button>`;
+  const cards=[
+    {id:'machines',cls:'',label:'Maschinen im Bestand',count:n(m),items:entries(m),kind:'machine'},
+    {id:'available',cls:'k2',label:'Verfügbar',count:n(m,x=>x.status==='verfügbar'),items:entries(m,x=>x.status==='verfügbar'),kind:'machine'},
+    {id:'rentals',cls:'k3',label:'Aktuelle Vermietungen',count:n(r,x=>x.status==='aktiv'),items:entries(r,x=>x.status==='aktiv'),kind:'rental'},
+    {id:'workshop',cls:'k4',label:'Offene Werkstattaufträge',count:n(w,x=>x.status!=='erledigt'),items:entries(w,x=>x.status!=='erledigt'),kind:'workshop'},
+    {id:'parts',cls:'',label:'Teile unter Mindestbestand',count:n(l,x=>Number(x.qty)<=Number(x.min)),items:entries(l,x=>Number(x.qty)<=Number(x.min)),kind:'part'},
+    {id:'documents',cls:'k3',label:'Dokumente',count:n(d),items:entries(d),kind:'document'}
+  ];
   el.innerHTML=head('Guten Tag, '+esc(me.name.split(' ')[0]),'Das passiert heute im Betrieb.')+`
-  <div class="kpis">
-   <div class="kpi"><b>${n(m)}</b><span>Maschinen im Bestand</span></div>
-   <div class="kpi k2"><b>${n(m,x=>x.status==='verfügbar')}</b><span>Verfügbar</span></div>
-   <div class="kpi k3"><b>${n(r,x=>x.status==='aktiv')}</b><span>Aktuelle Vermietungen</span></div>
-   <div class="kpi k4"><b>${n(w,x=>x.status!=='erledigt')}</b><span>Offene Werkstattaufträge</span></div>
-   <div class="kpi"><b>${n(l,x=>Number(x.qty)<=Number(x.min))}</b><span>Teile unter Mindestbestand</span></div>
-   <div class="kpi k3"><b>${n(d)}</b><span>Dokumente</span></div></div>
+  <div class="kpis">${cards.map(c=>`<div class="kpi-wrap" data-kpi-wrap="${c.id}"><button type="button" class="kpi kpi-button ${c.cls}" data-kpi="${c.id}" aria-expanded="false"><b>${c.count}</b><span>${c.label}</span></button><div class="kpi-menu hide" id="kpi-menu-${c.id}">${c.items.length?c.items.map(([id,x])=>c.kind==='machine'?machineEntry(id,x):listEntry(id,x,c.kind)).join(''):'<div class="kpi-empty">Keine Einträge vorhanden.</div>'}</div></div>`).join('')}</div>
   <div class="panel"><h3>Aktivitäten</h3>${act.length?`<ul class="act">${act.map(a=>`<li>${esc(a.action)} ${esc(a.detail)}<time>${esc(a.username||a.email)} · ${fmt(a.ts)}</time></li>`).join('')}</ul>`:'<div class="empty">Noch keine Aktivitäten oder kein Zugriff auf das Protokoll.</div>'}</div>`;
+  el.querySelectorAll('[data-kpi]').forEach(btn=>btn.onclick=()=>{
+    const wrap=btn.closest('[data-kpi-wrap]'),menu=wrap.querySelector('.kpi-menu'),wasOpen=wrap.classList.contains('open');
+    el.querySelectorAll('.kpi-wrap.open').forEach(wrap2=>{wrap2.classList.remove('open');wrap2.querySelector('.kpi-menu').classList.add('hide');wrap2.querySelector('[data-kpi]').setAttribute('aria-expanded','false')});
+    if(!wasOpen){wrap.classList.add('open');menu.classList.remove('hide');btn.setAttribute('aria-expanded','true')}
+  });
+  el.querySelectorAll('[data-kpi-open]').forEach(btn=>btn.onclick=()=>{
+    const id=btn.dataset.id,kind=btn.dataset.kpiOpen;
+    if(kind==='machine')return detail(id);
+    if(kind==='document'){const item=(d||{})[id];if(item&&item.url){window.open(item.url,'_blank','noopener');return}if(item&&item.machine)return detail(item.machine);}
+    if(kind==='rental'||kind==='workshop'){const item=(kind==='rental'?r:w)[id];if(item&&item.machine)return detail(item.machine)}
+    const target=kind==='rental'?'vermietungen':kind==='workshop'?'werkstatt':kind==='part'?'lager':'dokumente';
+    view=target;buildNav();render();
+  });
 }
 
 /* ---------- Generische Listen (Maschinen, Vermietungen, Werkstatt, Lager, Dokumente) ---------- */

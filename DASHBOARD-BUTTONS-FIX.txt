@@ -1,0 +1,18 @@
+VE-Log – Dashboard-Schaltflächen
+
+Fehlerursache:
+Die produktiv verwendete Firebase-Hosting-Startseite ist index.html (ältere, eigenständige Anwendung). Die vorherigen Anpassungen nur an Dashboard.tsx / App.tsx wurden deshalb von der tatsächlich ausgelieferten Startseite nicht verwendet.
+
+Korrektur:
+- Alle sechs Dashboard-Kennzahlen sind jetzt echte Schaltflächen.
+- Beim Anklicken öffnet sich ein Dropdown mit den zugehörigen Datensätzen.
+- Maschinen und verfügbare Maschinen öffnen per Klick direkt Details / QR der Maschine.
+- Vermietungen und Werkstattaufträge führen bei vorhandener Maschinen-ID direkt zur Maschinen-Detailseite; andernfalls zur passenden Liste.
+- Lagerteile und Dokumente führen zum zugehörigen Bereich bzw. öffnen den hinterlegten Dokument-Link.
+
+Prüfung:
+Der Inline-JavaScript-Code in index.html wurde mit node --check syntaktisch geprüft.
+Ein vollständiger npm-Build konnte in dieser Umgebung nicht abgeschlossen werden, da der lokale node_modules-Ordner unvollständig ist.
+
+Einspielen:
+Die geänderte index.html muss in das Projekt übernommen und anschließend wie gewohnt neu auf Firebase Hosting veröffentlicht werden.
